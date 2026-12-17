@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}Overview &amp; Live Camera — PhytoGuard AI{% endblock %}
+
+{% block content %}
+<div class="card" style="background:linear-gradient(135deg,#07111a 0%,#0b2219 55%,#0f2f22 100%); color:#fff; margin-bottom:1.25rem; padding:1.75rem; border:1px solid #1e3a2f;">
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:1.5rem; align-items:center;">
+    <div>
+      <span style="display:inline-block; font-size:0.74rem; font-weight:700; letter-spacing:0.06em; padding:0.28rem 0.7rem; border-radius:999px; background:rgba(34,197,94,0.14); color:#4ade80; border:1px solid rgba(34,197,94,0.35); margin-bottom:0.85rem;">
+        &#9679; LIVE WEATHER &amp; CV CROP CARE PLATFORM
+      </span>
+      <h1 style="margin:0 0 0.65rem; font-size:1.85rem; line-height:1.18;">
+        AI Phytopathology &amp; Live Weather-Driven Precision Crop Care
+      </h1>
+      <p style="margin:0 0 1.15rem; color:#cbd5e1; font-size:0.93rem;">
+        Upload or capture leaf photos directly from your phone or computer with explainable 3-panel Grad-CAM vision, local weather risk mapping, and calibrated treatment dosage.
+      </p>
+      <div style="display:flex; gap:0.65rem; flex-wrap:wrap; margin-bottom:1.25rem;">
+        <a href="#live-scanner" class="btn btn-primary" style="background:#10b981; color:#052e16;">Launch Live Camera &rarr;</a>
+        <a href="{% url 'scan_direct' %}" class="btn btn-dark" style="border:1px solid #334155;">Phone / Gallery Upload</a>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:0.75rem; border-top:1px solid rgba(148,163,184,0.2); padding-top:0.9rem; font-size:0.82rem;">
+        <div><strong style="font-size:1.05rem; color:#4ade80;">Multi-Task</strong><br><span style="color:#94a3b8;">CNN + Grad-CAM</span></div>
+        <div><strong style="font-size:1.05rem; color:#4ade80;">Open-Meteo</strong><br><span style="color:#94a3b8;">Live Weather</span></div>
+        <div><strong style="font-size:1.05rem; color:#4ade80;">Live from</strong><br><span style="color:#94a3b8;">Chirala &amp; AP Hubs</span></div>
+      </div>
+    </div>
+    <div>
+      <img src="/static/hero_leaf.jpg" alt="AI PhytoScan Leaf Telemetry" style="width:100%; border-radius:14px; border:1px solid rgba(74,222,128,0.28); box-shadow:0 16px 40px rgba(0,0,0,0.45);" />
+    </div>
+  </div>
+</div>
+
+<!-- 4 Circular KPI Cards -->
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:1rem; margin-bottom:1.15rem;">
+  <div class="card" style="text-align:center;">
+    <div style="width:74px; height:74px; border-radius:50%; border:6px solid var(--primary); display:flex; align-items:center; justify-content:center; margin:0 auto 0.5rem; font-size:1.25rem; font-weight:800; color:var(--primary);">{{ kpi_total_scans }}</div>
+    <div style="font-size:0.84rem; font-weight:700; color:var(--muted);">Total Scans</div>
+  </div>
+  <div class="card" style="text-align:center;">
+    <div style="width:74px; height:74px; border-radius:50%; border:6px solid var(--danger); display:flex; align-items:center; justify-content:center; margin:0 auto 0.5rem; font-size:1.25rem; font-weight:800; color:var(--danger);">{{ kpi_diseased }}</div>
+    <div style="font-size:0.84rem; font-weight:700; color:var(--muted);">Diseased Leaves</div>
+  </div>
+  <div class="card" style="text-align:center;">
+    <div style="width:74px; height:74px; border-radius:50%; border:6px solid var(--warn); display:flex; align-items:center; justify-content:center; margin:0 auto 0.5rem; font-size:1.25rem; font-weight:800; color:var(--warn);">{{ kpi_reminders }}</div>
+    <div style="font-size:0.84rem; font-weight:700; color:var(--muted);">Follow-Up Reminders</div>
+  </div>
+  <div class="card" style="text-align:center;">
+    <div style="width:74px; height:74px; border-radius:50%; border:6px solid var(--accent); display:flex; align-items:center; justify-content:center; margin:0 auto 0.5rem; font-size:1.1rem; font-weight:800; color:var(--accent);">{{ kpi_avg_conf }}%</div>
+    <div style="font-size:0.84rem; font-weight:700; color:var(--muted);">Avg. Confidence</div>
+  </div>
+</div>
+
+<!-- Live Camera + Interactive Model Processing -->
+<div id="live-scanner" class="grid" style="margin-bottom:1.15rem;">
+  <div class="card">
+    <h2 style="margin-top:0; color:var(--primary);">Live Leaf Camera Scanner</h2>
+    <form id="camForm">
+      {% csrf_token %}
+      <input type="hidden" name="input_mode" value="direct_photo" />
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.6rem;">
+        <div>
+          <label>Crop Type</label>
+          <select name="crop_type">
+            <option value="Rice">Rice (Paddy)</option>
+            <option value="Tomato">Tomato</option>
+            <option value="Chilli">Chilli</option>
+            <option value="Cotton">Cotton</option>
+          </select>
+        </div>
+        <div>
+          <label>Field Area (Acres)</label>
+          <input type="number" step="0.1" name="field_area_acres" value="2.0" />
+        </div>
+      </div>
+      <label>Field / Plot Note (Optional)</label>
+      <input type="text" name="plot_note" placeholder="e.g., North Plot B2 - Chirala" />
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.75rem;">
+        <button type="button" class="btn btn-accent" onclick="startWebcam()">Open Camera</button>
+        <button type="button" class="btn btn-primary" onclick="captureWebcam()">Capture &amp; Analyze</button>
+        <label class="btn btn-dark" style="margin:0; cursor:pointer; color:#fff;">
+          Mobile Rear Camera
+          <input type="file" name="image" accept="image/*" capture="environment" style="display:none;" onchange="submitMobilePhoto(this)" />
+        </label>
+        <a href="{% url 'scan_direct' %}" class="btn btn-dark">Manual Upload</a>
+      </div>
+      <video id="webcamVideo" autoplay playsinline style="display:none; width:100%; margin-top:0.75rem; border-radius:8px; border:1px solid var(--border);"></video>
+      <canvas id="webcamCanvas" style="display:none;"></canvas>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-top:0;">Interactive Model Processing</h2>
+    <div id="pipelineSteps" style="display:flex; flex-direction:column; gap:0.45rem; font-size:0.86rem; margin-bottom:0.85rem;">
+      <div id="step1" style="padding:0.45rem 0.7rem; border-radius:8px; background:#f8fafc; border:1px solid var(--border);">1. OpenCV Quality Gate (Blur / Glare / Contrast)</div>
+      <div id="step2" style="padding:0.45rem 0.7rem; border-radius:8px; background:#f8fafc; border:1px solid var(--border);">2. Multi-Task CNN (Disease + Severity %)</div>
+      <div id="step3" style="padding:0.45rem 0.7rem; border-radius:8px; background:#f8fafc; border:1px solid var(--border);">3. 3-Panel Grad-CAM Explainability</div>
+      <div id="step4" style="padding:0.45rem 0.7rem; border-radius:8px; background:#f8fafc; border:1px solid var(--border);">4. Telemetry Dosage &amp; Escalation Check</div>
+    </div>
+    <div id="camResult">
+      {% if latest_report %}
+        <p style="margin:0.25rem 0;"><strong>Latest:</strong> {{ latest_report.prediction.predicted_class }}
+          <span class="badge badge-{{ latest_report.prediction.severity_grade }}">{{ latest_report.prediction.severity_grade }} ({{ latest_report.prediction.severity_score }}%)</span>
+        </p>
+        <a href="{% url 'diagnosis_detail' latest_report.id %}" class="btn btn-primary" style="margin-top:0.5rem;">View 3-Panel Grad-CAM &amp; Dosage</a>
+      {% else %}
+        <p style="color:var(--muted); margin:0;">Open camera and capture a leaf to see live model processing.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Local Weather Context + Monitoring Reminders -->
+<div class="grid">
+  <div class="card">
+    <h3 style="margin-top:0; color:var(--accent);">Local Weather Context <span class="badge badge-Mild" style="font-size:0.72rem;">{{ weather.source_badge }}</span></h3>
+    <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:0.6rem;">
+      <div style="background:#f8fafc; padding:0.6rem; border-radius:8px; text-align:center;">
+        <div style="font-size:0.78rem; color:var(--muted);">Temperature</div>
+        <div style="font-size:1.15rem; font-weight:700;">{{ weather.temp_c }} °C</div>
+      </div>
+      <div style="background:#f8fafc; padding:0.6rem; border-radius:8px; text-align:center;">
+        <div style="font-size:0.78rem; color:var(--muted);">Humidity</div>
+        <div style="font-size:1.15rem; font-weight:700;">{{ weather.humidity_pct }} %</div>
+      </div>
+      <div style="background:#f8fafc; padding:0.6rem; border-radius:8px; text-align:center;">
+        <div style="font-size:0.78rem; color:var(--muted);">Rainfall &amp; Wind</div>
+        <div style="font-size:1.05rem; font-weight:700;">{{ weather.rain_mm }} mm | {{ weather.wind_kmh }} km/h</div>
+      </div>
+      <div style="background:#f8fafc; padding:0.6rem; border-radius:8px; text-align:center;">
+        <div style="font-size:0.78rem; color:var(--muted);">Spray Window</div>
+        <div style="font-size:0.95rem; font-weight:700; color:{% if 'Safe' in weather.spray_status %}var(--primary){% else %}var(--danger){% endif %};">{{ weather.spray_status }}</div>
+      </div>
+    </div>
+    <p style="font-size:0.84rem; color:var(--muted); margin-top:0.65rem;">
+      Fungal / Leaf-Spot Risk: <strong>{{ weather.fungal_risk }}</strong> | Outbreak Index: <strong>{{ risk_score }}% ({{ risk_level }})</strong>
+    </p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Monitoring Reminders</h3>
+    <form id="reminderForm" style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; margin-bottom:0.75rem;">
+      {% csrf_token %}
+      <input type="text" name="title" placeholder="Re-check Plot B2" required />
+      <input type="datetime-local" name="remind_at" required />
+      <button type="submit" class="btn btn-primary" style="grid-column:span 2;">Schedule Re-Check</button>
+    </form>
+    <ul id="reminderList" style="margin:0; padding-left:1.1rem; font-size:0.86rem;">
+      {% for rem in reminders %}
+        <li><strong>{{ rem.title }}</strong> — {{ rem.remind_at|date:"M d, H:i" }}</li>
+      {% empty %}
+        <li style="color:var(--muted);">No follow-up reminders scheduled.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  async function startWebcam() {
+    const v = document.getElementById('webcamVideo');
+    v.srcObject = await navigator.mediaDevices.getUserMedia({ video: true });
+    v.style.display = 'block';
+  }
+  function highlightStep(id, done) {
+    const el = document.getElementById(id);
+    el.style.background = done ? 'var(--primary-soft)' : 'var(--accent-soft)';
+    el.style.borderColor = done ? 'var(--primary)' : 'var(--accent)';
+  }
+  async function captureWebcam() {
+    const v = document.getElementById('webcamVideo');
+    const c = document.getElementById('webcamCanvas');
+    if (!v.videoWidth) { alert('Click Open Camera first.'); return; }
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    const fd = new FormData(document.getElementById('camForm'));
+    fd.set('webcam_image', c.toDataURL('image/png'));
+
+    highlightStep('step1', false);
+    const resp = await fetch('/api/analyze/', { method: 'POST', body: fd });
+    const d = await resp.json();
+    if (!resp.ok) { alert(d.error || 'Analysis failed'); return; }
+    ['step1','step2','step3','step4'].forEach(s => highlightStep(s, true));
+    document.getElementById('camResult').innerHTML = `
+      <p><strong>${d.predicted_class}</strong> (${d.confidence}%) <span class="badge badge-${d.severity_grade}">${d.severity_grade} (${d.severity_score}%)</span></p>
+      <a href="/diagnosis/${d.report_id}/" class="btn btn-primary">View 3-Panel Grad-CAM &amp; Buy Links</a>
+    `;
+  }
+  document.getElementById('reminderForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const resp = await fetch('/api/reminders/add/', { method: 'POST', body: new FormData(e.target) });
+    if (resp.ok) { location.reload(); }
+  });
+  async function submitMobilePhoto(input) {
+    if (!input.files || !input.files[0]) return;
+    const fd = new FormData(document.getElementById('camForm'));
+    fd.set('image', input.files[0]);
+    highlightStep('step1', false);
+    const resp = await fetch('/api/analyze/', { method: 'POST', body: fd });
+    const d = await resp.json();
+    if (!resp.ok) { alert(d.error || 'Analysis failed'); return; }
+    ['step1','step2','step3','step4'].forEach(s => highlightStep(s, true));
+    document.getElementById('camResult').innerHTML = `
+      <p><strong>${d.predicted_class}</strong> (${d.confidence}%) <span class="badge badge-${d.severity_grade}">${d.severity_grade} (${d.severity_score}%)</span></p>
+      <a href="/diagnosis/${d.report_id}/" class="btn btn-primary">View 3-Panel Grad-CAM &amp; Buy Links</a>
+    `;
+  }
+</script>
+{% endblock %}

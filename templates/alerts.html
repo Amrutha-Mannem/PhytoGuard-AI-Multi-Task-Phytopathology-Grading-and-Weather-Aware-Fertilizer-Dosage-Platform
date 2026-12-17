@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Alerts &amp; Notifications — PhytoGuard AI{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2 style="margin-top:0; color:var(--primary);">Alerts &amp; Notification History</h2>
+  <table>
+    <thead><tr><th>Time</th><th>Level</th><th>Title</th><th>Message</th></tr></thead>
+    <tbody>
+      {% for a in alerts %}
+      <tr>
+        <td>{{ a.created_at|date:"Y-m-d H:i" }}</td>
+        <td><span class="badge badge-{% if a.level == 'urgent' %}Severe{% elif a.level == 'warning' %}Moderate{% else %}Mild{% endif %}">{{ a.level|upper }}</span></td>
+        <td><strong>{{ a.title }}</strong></td>
+        <td>{{ a.message }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4">No alerts recorded yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

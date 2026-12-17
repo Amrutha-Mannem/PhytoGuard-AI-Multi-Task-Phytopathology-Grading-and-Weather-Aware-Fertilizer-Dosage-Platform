@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Compare Two Scans — PhytoGuard AI{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h2 style="margin-top:0; color:var(--primary);">Compare Two Scans (Leaf Progression Slider)</h2>
+  {% if reports|length >= 2 %}
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1rem;">
+      <div>
+        <label>Before Scan (Scan A)</label>
+        <select id="scanA" onchange="updateCompare('A')">
+          {% for r in reports %}
+            <option value="{{ r.capture.image.url }}" data-id="{{ r.id }}" data-date="{{ r.created_at|date:'Y-m-d H:i' }}" data-sev="{{ r.prediction.severity_score }}" data-conf="{{ r.prediction.confidence }}" data-cls="{{ r.prediction.predicted_class }}">#{{ r.id }} — {{ r.prediction.predicted_class }} ({{ r.created_at|date:"M d H:i" }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>After Scan (Scan B)</label>
+        <select id="scanB" onchange="updateCompare('B')">
+          {% for r in reports %}
+            <option value="{{ r.capture.image.url }}" {% if forloop.counter == 2 %}selected{% endif %} data-id="{{ r.id }}" data-date="{{ r.created_at|date:'Y-m-d H:i' }}" data-sev="{{ r.prediction.severity_score }}" data-conf="{{ r.prediction.confidence }}" data-cls="{{ r.prediction.predicted_class }}">#{{ r.id }} — {{ r.prediction.predicted_class }} ({{ r.created_at|date:"M d H:i" }})</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div id="compareSummary" style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.75rem; margin-bottom:1rem; text-align:center;">
+      <div style="background:#f8fafc; padding:0.65rem; border-radius:8px; border:1px solid var(--border);" id="cardA"></div>
+      <div style="background:#f8fafc; padding:0.65rem; border-radius:8px; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1.05rem;" id="verdictBox"></div>
+      <div style="background:#f8fafc; padding:0.65rem; border-radius:8px; border:1px solid var(--border);" id="cardB"></div>
+    </div>
+
+    <div style="position:relative; max-width:520px; height:320px; margin:0 auto; overflow:hidden; border-radius:10px; border:1px solid var(--border);">
+      <img id="imgA" src="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#f8fafc;" />
+      <div id="clipB" style="position:absolute; inset:0; width:50%; overflow:hidden;">
+        <img id="imgB" src="" style="width:520px; max-width:none; height:100%; object-fit:contain; background:#f8fafc;" />
+      </div>
+    </div>
+    <div style="max-width:520px; margin:0.75rem auto 0;">
+      <input type="range" min="0" max="100" value="50" oninput="document.getElementById('clipB').style.width = this.value + '%'" />
+    </div>
+  {% else %}
+    <p style="color:var(--muted); font-weight:600;">Add a second scan to compare.</p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function updateCompare(changed) {
+    const a = document.getElementById('scanA');
+    const b = document.getElementById('scanB');
+    if (!a || !b) return;
+    if (a.selectedIndex === b.selectedIndex) {
+      if (changed === 'A') b.selectedIndex = (a.selectedIndex + 1) % b.options.length;
+      else a.selectedIndex = (b.selectedIndex + 1) % a.options.length;
+    }
+    const oA = a.options[a.selectedIndex];
+    const oB = b.options[b.selectedIndex];
+    document.getElementById('imgA').src = oA.value;
+    document.getElementById('imgB').src = oB.value;
+    document.getElementById('cardA').innerHTML = `<strong>Scan #${oA.dataset.id}</strong><br>${oA.dataset.date}<br>Severity: ${oA.dataset.sev}% | Conf: ${oA.dataset.conf}%`;
+    document.getElementById('cardB').innerHTML = `<strong>Scan #${oB.dataset.id}</strong><br>${oB.dataset.date}<br>Severity: ${oB.dataset.sev}% | Conf: ${oB.dataset.conf}%`;
+    const diff = parseFloat(oB.dataset.sev) - parseFloat(oA.dataset.sev);
+    const vBox = document.getElementById('verdictBox');
+    if (diff < -1.0) { vBox.textContent = 'Improved'; vBox.style.color = 'var(--primary)'; }
+    else if (diff > 1.0) { vBox.textContent = 'Worsened'; vBox.style.color = 'var(--danger)'; }
+    else { vBox.textContent = 'No change'; vBox.style.color = 'var(--muted)'; }
+  }
+  updateCompare();
+</script>
+{% endblock %}

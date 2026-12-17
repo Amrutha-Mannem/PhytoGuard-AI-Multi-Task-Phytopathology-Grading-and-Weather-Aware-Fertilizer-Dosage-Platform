@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}History &amp; Exports — RootWise PhytoAI{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+    <h2 style="margin:0;">Analysis History &amp; Report Exports</h2>
+    <div style="display:flex; gap:0.5rem;">
+      <a class="btn btn-primary" href="{% url 'export_reports_csv' %}">Export CSV</a>
+      <a class="btn btn-accent" href="{% url 'export_reports_json' %}">Export JSON</a>
+    </div>
+  </div>
+  <table>
+    <thead><tr><th>ID</th><th>Date</th><th>Crop</th><th>Diagnosis</th><th>Severity</th><th>Escalated</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for r in reports %}
+      <tr>
+        <td>#{{ r.id }}</td>
+        <td>{{ r.created_at|date:"Y-m-d H:i" }}</td>
+        <td>{{ r.capture.crop_type }}</td>
+        <td>{{ r.prediction.predicted_class }} ({{ r.prediction.confidence }}%)</td>
+        <td><span class="badge badge-{{ r.prediction.severity_grade }}">{{ r.prediction.severity_grade }} ({{ r.prediction.severity_score }}%)</span></td>
+        <td>{% if r.escalation_log %}<strong style="color:var(--danger);">YES</strong>{% else %}No{% endif %}</td>
+        <td>
+          <a class="btn btn-primary" href="{% url 'diagnosis_detail' r.id %}">View</a>
+          <a class="btn btn-dark" href="{% url 'export_report_pdf' r.id %}">PDF</a>
+          <a class="btn btn-accent" href="{% url 'print_report' r.id %}" target="_blank">Print</a>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7">No reports recorded yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

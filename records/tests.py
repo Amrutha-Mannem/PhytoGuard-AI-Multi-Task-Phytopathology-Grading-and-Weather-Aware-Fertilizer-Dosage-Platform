@@ -1,0 +1,79 @@
+import json
+
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from escalation.models import ExpertContact
+from records.models import AnalysisReport
+
+
+class PlatformIntegrationTests(TestCase):
+    def test_dashboard_loads_and_seeds_contacts(self):
+        for route in ("home", "scan_direct", "farm_map", "diagnosis_latest", "history_list"):
+            resp = self.client.get(reverse(route))
+            self.assertEqual(resp.status_code, 200)
+        self.assertTrue(ExpertContact.objects.filter(phone_primary="8886612939").exists())
+        self.assertTrue(ExpertContact.objects.filter(phone_primary="0863-221 6461").exists())
+
+    def test_assistant_endpoint(self):
+        resp = self.client.post(reverse("api_assistant"), {"query": "Chirala expert contacts"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("8886612939", resp.json()["reply"])
+
+    def test_analyze_sample_and_exports(self):
+        resp = self.client.post(
+            reverse("api_analyze"),
+            {
+                "input_mode": "sample",
+                "sample_key": "severe_blight",
+                "crop_type": "Rice",
+                "crop_stage": "Vegetative",
+                "field_area_acres": "2.0",
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertIn("predicted_class", data)
+        self.assertIn("severity_score", data)
+        self.assertTrue(len(data["recommended_products"]) > 0)
+        self.assertIn("amazon.in", data["recommended_products"][0]["amazon_url"])
+        self.assertIn("flipkart.com", data["recommended_products"][0]["flipkart_url"])
+        self.assertEqual(AnalysisReport.objects.count(), 1)
+
+        csv_resp = self.client.get(reverse("export_reports_csv"))
+        self.assertEqual(csv_resp.status_code, 200)
+        self.assertIn("text/csv", csv_resp["Content-Type"])
+
+        json_resp = self.client.get(reverse("export_reports_json"))
+        self.assertEqual(json_resp.status_code, 200)
+        parsed = json.loads(json_resp.content)
+        self.assertEqual(len(parsed), 1)
+
+
+    @override_settings(WEATHER_PROVIDER="open_meteo", OPENWEATHER_API_KEY="")
+    def test_weather_service_open_meteo_and_fallback(self):
+        from unittest.mock import MagicMock, patch
+        from django.core.cache import cache
+        from telemetry.weather import fetch_live_weather
+
+        cache.clear()
+        mock_resp = MagicMock()
+        mock_resp.json.return_value = {
+            "current": {
+                "temperature_2m": 30.2,
+                "relative_humidity_2m": 84.0,
+                "rain": 2.5,
+                "wind_speed_10m": 12.0,
+            }
+        }
+        with patch("telemetry.weather.requests.get", return_value=mock_resp):
+            w = fetch_live_weather(hub="Chirala")
+            self.assertEqual(w["temp_c"], 30.2)
+            self.assertEqual(w["fungal_risk"], "High")
+            self.assertEqual(w["spray_status"], "Caution / Avoid Spray")
+            self.assertEqual(w["source_badge"], "Live (Open-Meteo)")
+
+        cache.clear()
+        with patch("telemetry.weather.requests.get", side_effect=ConnectionError("offline")):
+            w_off = fetch_live_weather(hub="Guntur")
+            self.assertEqual(w_off["source_badge"], "Offline / Simulated")

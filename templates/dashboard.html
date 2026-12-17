@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Task Phytopathology Grading &amp; Live Telemetry Fertilizer Platform</title>
+  <style>
+    :root {
+      --bg: #f4f7f5;
+      --card: #ffffff;
+      --primary: #1b5e20;
+      --primary-light: #e8f5e9;
+      --accent: #0277bd;
+      --danger: #c62828;
+      --danger-bg: #ffebee;
+      --warn: #ef6c00;
+      --text: #1f2933;
+      --muted: #616e7c;
+      --border: #d9e2ec;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    header { background: linear-gradient(135deg, #1b5e20, #2e7d32); color: #fff; padding: 1.25rem 2rem; }
+    header h1 { margin: 0; font-size: 1.35rem; }
+    header p { margin: 0.25rem 0 0; opacity: 0.9; font-size: 0.9rem; }
+    .container { max-width: 1200px; margin: 1.5rem auto; padding: 0 1rem; }
+    .tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .tab-btn { padding: 0.65rem 1.1rem; border: 1px solid var(--border); background: var(--card); border-radius: 8px; cursor: pointer; font-weight: 600; color: var(--text); }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+    .card h2, .card h3 { margin-top: 0; color: var(--primary); font-size: 1.08rem; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin: 0.6rem 0 0.25rem; color: var(--muted); }
+    input, select { width: 100%; padding: 0.5rem 0.65rem; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; }
+    .btn { display: inline-block; padding: 0.55rem 1rem; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; text-decoration: none; font-size: 0.88rem; margin-top: 0.65rem; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-amazon { background: #ff9900; color: #111; }
+    .btn-flipkart { background: #2874f0; color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
+    .badge-Mild { background: #e8f5e9; color: #2e7d32; }
+    .badge-Moderate { background: #fff3e0; color: #ef6c00; }
+    .badge-Severe { background: #ffebee; color: #c62828; }
+    .alert-urgent { background: var(--danger-bg); border: 2px solid var(--danger); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+    .alert-urgent h3 { color: var(--danger); margin-top: 0; }
+    .img-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .img-pair img { width: 100%; max-height: 280px; object-fit: contain; border-radius: 8px; border: 1px solid var(--border); background: #fafafa; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 0.6rem; border-bottom: 1px solid var(--border); }
+    th { background: var(--primary-light); color: var(--primary); }
+    .telemetry-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
+    .metric { background: var(--primary-light); padding: 0.65rem; border-radius: 8px; text-align: center; }
+    .metric .val { font-size: 1.15rem; font-weight: 700; color: var(--primary); }
+    .metric .lbl { font-size: 0.75rem; color: var(--muted); }
+    .row-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Multi-Task Phytopathology Grading &amp; Live Telemetry-Driven Fertilizer Dosage Platform</h1>
+    <p>3-Mode Leaf &amp; IoT Ingestion • Multi-Task CNN + Grad-CAM • ThingSpeak Telemetry • Amazon/Flipkart Buy Links • Severe Expert Escalation</p>
+  </header>
+
+  <div class="container">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="openTab('tab-inputs', this)">1. Input Modes &amp; Telemetry</button>
+      <button class="tab-btn" onclick="openTab('tab-diagnosis', this)">2. Diagnosis &amp; Grad-CAM</button>
+      <button class="tab-btn" onclick="openTab('tab-dosage', this)">3. Fertilizer Dosage &amp; Escalation</button>
+      <button class="tab-btn" onclick="openTab('tab-history', this)">4. History &amp; Report Export</button>
+    </div>
+
+    <!-- TAB 1: INPUT MODES -->
+    <div id="tab-inputs" class="tab-panel active">
+      <div class="grid">
+        <!-- Mode 1: Direct Photo -->
+        <div class="card">
+          <h2>Mode 1: Direct Photo / Webcam / Sample</h2>
+          <form id="directForm" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="input_mode" value="direct_photo" />
+            <label>Crop Type</label>
+            <select name="crop_type">
+              <option value="Rice">Rice (Paddy)</option>
+              <option value="Tomato">Tomato</option>
+              <option value="Chilli">Chilli</option>
+              <option value="Cotton">Cotton</option>
+            </select>
+            <label>Crop Stage</label>
+            <select name="crop_stage">
+              <option value="Vegetative">Vegetative</option>
+              <option value="Seedling">Seedling</option>
+              <option value="Tillering">Tillering</option>
+              <option value="Flowering">Flowering</option>
+              <option value="Maturity">Maturity</option>
+            </select>
+            <label>Field Area (Acres)</label>
+            <input type="number" step="0.1" name="field_area_acres" value="2.0" />
+            <label>Upload Leaf Image</label>
+            <input type="file" name="image" accept="image/*" />
+            <label>Or Select Sample Leaf</label>
+            <select name="sample_key">
+              <option value="">-- None (Use Upload / Webcam) --</option>
+              <option value="healthy">Sample: Healthy Rice Leaf</option>
+              <option value="severe_blight">Sample: Severe Leaf Blight</option>
+            </select>
+            <div class="row-actions">
+              <button type="submit" class="btn btn-primary">Analyze Leaf</button>
+              <button type="button" class="btn btn-accent" onclick="startWebcam()">Open Webcam</button>
+              <button type="button" class="btn btn-accent" onclick="captureWebcam()">Capture &amp; Analyze</button>
+            </div>
+            <video id="webcamVideo" autoplay playsinline style="display:none; width:100%; margin-top:0.5rem; border-radius:8px;"></video>
+            <canvas id="webcamCanvas" style="display:none;"></canvas>
+          </form>
+        </div>
+
+        <!-- Mode 2: IoT Sensor Photos -->
+        <div class="card">
+          <h2>Mode 2: IoT Sensor Camera Feed</h2>
+          <form id="iotPhotoForm">
+            {% csrf_token %}
+            <input type="hidden" name="input_mode" value="iot_photo" />
+            <label>IoT Camera Endpoint URL (leave default for built-in simulator)</label>
+            <input type="url" name="source_url" value="http://127.0.0.1:8000/api/iot-camera-feed/" />
+            <label>Auto-Poll Interval (seconds)</label>
+            <input type="number" id="iotPhotoInterval" name="iot_poll_interval_seconds" value="15" min="5" />
+            <div class="row-actions">
+              <button type="submit" class="btn btn-primary">Fetch &amp; Analyze Now</button>
+              <button type="button" id="iotPhotoPollBtn" class="btn btn-accent" onclick="toggleIotPhotoPoll()">Start Auto-Poll</button>
+            </div>
+            <p id="iotPhotoStatus" style="font-size:0.82rem; color:var(--muted); margin-top:0.5rem;">Auto-poll: Idle</p>
+          </form>
+        </div>
+
+        <!-- Mode 3: ThingSpeak Telemetry & Simulator -->
+        <div class="card">
+          <h2>Mode 3: ThingSpeak Telemetry &amp; Simulator</h2>
+          <div class="telemetry-strip" id="telemetryStrip">
+            <div class="metric"><div class="val" id="tTemp">{{ latest_telemetry.temperature_c|default:"28.5" }}°C</div><div class="lbl">Temperature</div></div>
+            <div class="metric"><div class="val" id="tHum">{{ latest_telemetry.humidity_pct|default:"72.0" }}%</div><div class="lbl">Humidity</div></div>
+            <div class="metric"><div class="val" id="tSM">{{ latest_telemetry.soil_moisture|default:"48.0" }}%</div><div class="lbl">Soil Moisture</div></div>
+            <div class="metric"><div class="val" id="tPH">{{ latest_telemetry.soil_ph|default:"6.5" }}</div><div class="lbl">Soil pH</div></div>
+          </div>
+          <form id="tsConfigForm">
+            {% csrf_token %}
+            <label>ThingSpeak Channel ID</label>
+            <input type="text" name="channel_id" value="{{ ts_config.channel_id }}" placeholder="e.g. 2456789" />
+            <label>Read API Key</label>
+            <input type="text" name="read_api_key" value="{{ ts_config.read_api_key }}" placeholder="Optional for public channels" />
+            <label>Write API Key (optional)</label>
+            <input type="text" name="write_api_key" value="{{ ts_config.write_api_key }}" />
+            <label>Telemetry Poll Interval (seconds)</label>
+            <input type="number" id="tsPollInterval" name="poll_interval_seconds" value="{{ ts_config.poll_interval_seconds }}" min="5" />
+            <div class="row-actions">
+              <button type="submit" class="btn btn-primary">Save Channel</button>
+              <button type="button" class="btn btn-accent" onclick="fetchTelemetry('thingspeak')">Fetch ThingSpeak</button>
+              <button type="button" class="btn btn-accent" onclick="fetchTelemetry('simulator')">Run Simulator</button>
+              <button type="button" id="tsPollBtn" class="btn btn-primary" onclick="toggleTsPoll()">Start Auto-Poll</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: DIAGNOSIS & GRAD-CAM -->
+    <div id="tab-diagnosis" class="tab-panel">
+      <div class="card" id="diagnosisCard">
+        <h2>Pathology Diagnosis, Severity Grading &amp; Grad-CAM</h2>
+        <div id="diagnosisContent">
+          {% if latest_report %}
+            <p>
+              <strong>Predicted Class:</strong> {{ latest_report.prediction.predicted_class }}
+              ({{ latest_report.prediction.confidence }}% confidence)
+              &nbsp;|&nbsp;
+              <strong>Severity:</strong>
+              <span class="badge badge-{{ latest_report.prediction.severity_grade }}">
+                {{ latest_report.prediction.severity_grade }} ({{ latest_report.prediction.severity_score }}%)
+              </span>
+            </p>
+            <div class="img-pair">
+              <div>
+                <label>Captured Leaf Image</label>
+                <img src="{{ latest_report.capture.image.url }}" alt="Leaf Capture" />
+              </div>
+              <div>
+                <label>Grad-CAM Lesion Heatmap</label>
+                {% if latest_report.capture.gradcam_image %}
+                  <img src="{{ latest_report.capture.gradcam_image.url }}" alt="Grad-CAM" />
+                {% endif %}
+              </div>
+            </div>
+          {% else %}
+            <p>No analysis run yet. Use Tab 1 to upload a leaf, capture from webcam, or fetch from IoT.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: FERTILIZER DOSAGE & ESCALATION -->
+    <div id="tab-dosage" class="tab-panel">
+      <div id="escalationContainer">
+        {% if latest_report and latest_report.escalation_log %}
+        <div class="alert-urgent">
+          <h3>URGENT: Severe Disease Escalation Triggered ({{ latest_report.prediction.severity_score }}% &ge; {{ severity_threshold }}%)</h3>
+          <p>Immediate consultation with a Plant Pathologist / Agricultural Officer is recommended.</p>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="card" id="dosageCard">
+        <h2>Recommended Fertilizers, Dosages &amp; Amazon / Flipkart Links</h2>
+        <div id="dosageContent">
+          {% if latest_report and latest_report.dosage %}
+            <p><strong>Application Timing:</strong> {{ latest_report.dosage.application_timing }}</p>
+            <ul>
+              {% for alert in latest_report.dosage.safety_alerts %}
+                <li>{{ alert }}</li>
+              {% endfor %}
+            </ul>
+            <table>
+              <thead>
+                <tr><th>Product</th><th>Per Acre</th><th>Total ({{ latest_report.dosage.field_area_acres }} ac)</th><th>Reason</th><th>Buy Links</th></tr>
+              </thead>
+              <tbody>
+                {% for p in latest_report.dosage.recommended_products %}
+                <tr>
+                  <td><strong>{{ p.product }}</strong></td>
+                  <td>{{ p.dosage_per_acre }} {{ p.unit }}</td>
+                  <td>{{ p.total_dosage }} {{ p.unit }}</td>
+                  <td>{{ p.reason }}</td>
+                  <td>
+                    <a class="btn btn-amazon" href="{{ p.amazon_url }}" target="_blank" rel="noopener">Amazon</a>
+                    <a class="btn btn-flipkart" href="{{ p.flipkart_url }}" target="_blank" rel="noopener">Flipkart</a>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <p>Run a leaf analysis to compute telemetry-driven fertilizer dosages and buy links.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:1rem;">
+        <h3>Chirala &amp; Andhra Pradesh Plant Expert Directory (<a href="/admin/escalation/expertcontact/" target="_blank">Manage in Admin</a>)</h3>
+        <table>
+          <thead>
+            <tr><th>Name / Office</th><th>Clinic / Location</th><th>District</th><th>Phone</th></tr>
+          </thead>
+          <tbody id="contactsTableBody">
+            {% for c in contacts %}
+            <tr>
+              <td><strong>{{ c.name }}</strong><br><small>{{ c.role }}</small></td>
+              <td>{{ c.clinic_or_office }}</td>
+              <td>{{ c.district }}</td>
+              <td>{{ c.phone_primary }}{% if c.phone_secondary %} / {{ c.phone_secondary }}{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 4: HISTORY & EXPORT -->
+    <div id="tab-history" class="tab-panel">
+      <div class="card">
+        <div class="row-actions" style="justify-content:space-between; margin-bottom:0.75rem;">
+          <h2 style="margin:0;">Analysis History &amp; Report Exports</h2>
+          <div>
+            <a class="btn btn-primary" href="{% url 'export_reports_csv' %}">Export CSV</a>
+            <a class="btn btn-accent" href="{% url 'export_reports_json' %}">Export JSON</a>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Date</th><th>Crop</th><th>Diagnosis</th><th>Severity</th><th>Escalated</th><th>Printable</th></tr>
+          </thead>
+          <tbody>
+            {% for r in recent_reports %}
+            <tr>
+              <td>#{{ r.id }}</td>
+              <td>{{ r.created_at|date:"Y-m-d H:i" }}</td>
+              <td>{{ r.capture.crop_type }}</td>
+              <td>{{ r.prediction.predicted_class }} ({{ r.prediction.confidence }}%)</td>
+              <td><span class="badge badge-{{ r.prediction.severity_grade }}">{{ r.prediction.severity_grade }} ({{ r.prediction.severity_score }}%)</span></td>
+              <td>{% if r.escalation_log %}<strong style="color:var(--danger);">YES</strong>{% else %}No{% endif %}</td>
+              <td><a class="btn btn-accent" href="{% url 'print_report' r.id %}" target="_blank">Print View</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7">No reports recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function openTab(tabId, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      if (btn) btn.classList.add('active');
+    }
+
+    async function submitAnalyze(formData) {
+      const resp = await fetch('/api/analyze/', { method: 'POST', body: formData });
+      const data = await resp.json();
+      if (!resp.ok) { alert(data.error || 'Analysis failed'); return; }
+      renderAnalysisResult(data);
+      openTab('tab-diagnosis', document.querySelectorAll('.tab-btn')[1]);
+    }
+
+    function renderAnalysisResult(d) {
+      document.getElementById('diagnosisContent').innerHTML = `
+        <p>
+          <strong>Predicted Class:</strong> ${d.predicted_class} (${d.confidence}% confidence) &nbsp;|&nbsp;
+          <strong>Severity:</strong> <span class="badge badge-${d.severity_grade}">${d.severity_grade} (${d.severity_score}%)</span>
+        </p>
+        <div class="img-pair">
+          <div><label>Captured Leaf Image</label><img src="${d.image_url}" alt="Leaf" /></div>
+          <div><label>Grad-CAM Lesion Heatmap</label><img src="${d.gradcam_url}" alt="Grad-CAM" /></div>
+        </div>
+      `;
+
+      const escHtml = d.escalated ? `
+        <div class="alert-urgent">
+          <h3>URGENT: Severe Disease Escalation Triggered (${d.severity_score}%)</h3>
+          <p>Immediate consultation with Chirala / AP Plant Pathology experts below is recommended.</p>
+        </div>` : '';
+      document.getElementById('escalationContainer').innerHTML = escHtml;
+
+      const rows = d.recommended_products.map(p => `
+        <tr>
+          <td><strong>${p.product}</strong></td>
+          <td>${p.dosage_per_acre} ${p.unit}</td>
+          <td>${p.total_dosage} ${p.unit}</td>
+          <td>${p.reason}</td>
+          <td>
+            <a class="btn btn-amazon" href="${p.amazon_url}" target="_blank" rel="noopener">Amazon</a>
+            <a class="btn btn-flipkart" href="${p.flipkart_url}" target="_blank" rel="noopener">Flipkart</a>
+          </td>
+        </tr>`).join('');
+      const alerts = d.safety_alerts.map(a => `<li>${a}</li>`).join('');
+      document.getElementById('dosageContent').innerHTML = `
+        <p><strong>Application Timing:</strong> ${d.application_timing}</p>
+        <ul>${alerts}</ul>
+        <table><thead><tr><th>Product</th><th>Per Acre</th><th>Total</th><th>Reason</th><th>Buy Links</th></tr></thead><tbody>${rows}</tbody></table>
+      `;
+    }
+
+    document.getElementById('directForm').addEventListener('submit', e => {
+      e.preventDefault();
+      submitAnalyze(new FormData(e.target));
+    });
+
+    document.getElementById('iotPhotoForm').addEventListener('submit', e => {
+      e.preventDefault();
+      submitAnalyze(new FormData(e.target));
+    });
+
+    let webcamStream = null;
+    async function startWebcam() {
+      const video = document.getElementById('webcamVideo');
+      webcamStream = await navigator.mediaDevices.getUserMedia({ video: true });
+      video.srcObject = webcamStream;
+      video.style.display = 'block';
+    }
+    function captureWebcam() {
+      const video = document.getElementById('webcamVideo');
+      const canvas = document.getElementById('webcamCanvas');
+      if (!video.videoWidth) { alert('Open webcam first.'); return; }
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext('2d').drawImage(video, 0, 0);
+      const fd = new FormData(document.getElementById('directForm'));
+      fd.set('webcam_image', canvas.toDataURL('image/png'));
+      submitAnalyze(fd);
+    }
+
+    let iotPhotoTimer = null;
+    function toggleIotPhotoPoll() {
+      const btn = document.getElementById('iotPhotoPollBtn');
+      const status = document.getElementById('iotPhotoStatus');
+      if (iotPhotoTimer) {
+        clearInterval(iotPhotoTimer);
+        iotPhotoTimer = null;
+        btn.textContent = 'Start Auto-Poll';
+        status.textContent = 'Auto-poll: Idle';
+      } else {
+        const sec = Math.max(5, parseInt(document.getElementById('iotPhotoInterval').value || '15', 10));
+        iotPhotoTimer = setInterval(() => submitAnalyze(new FormData(document.getElementById('iotPhotoForm'))), sec * 1000);
+        btn.textContent = 'Stop Auto-Poll';
+        status.textContent = `Auto-poll: Running every ${sec}s`;
+      }
+    }
+
+    document.getElementById('tsConfigForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const resp = await fetch('/api/telemetry/config/', { method: 'POST', body: new FormData(e.target) });
+      const data = await resp.json();
+      alert('Saved ThingSpeak config (Channel: ' + (data.channel_id || 'Simulator') + ')');
+    });
+
+    async function fetchTelemetry(mode) {
+      const fd = new FormData();
+      fd.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+      fd.append('mode', mode);
+      const resp = await fetch('/api/telemetry/fetch/', { method: 'POST', body: fd });
+      const d = await resp.json();
+      if (!resp.ok) { alert(d.error || 'Telemetry fetch failed'); return; }
+      document.getElementById('tTemp').textContent = d.temperature_c + '°C';
+      document.getElementById('tHum').textContent = d.humidity_pct + '%';
+      document.getElementById('tSM').textContent = d.soil_moisture + '%';
+      document.getElementById('tPH').textContent = d.soil_ph;
+    }
+
+    let tsTimer = null;
+    function toggleTsPoll() {
+      const btn = document.getElementById('tsPollBtn');
+      if (tsTimer) {
+        clearInterval(tsTimer);
+        tsTimer = null;
+        btn.textContent = 'Start Auto-Poll';
+      } else {
+        const sec = Math.max(5, parseInt(document.getElementById('tsPollInterval').value || '30', 10));
+        tsTimer = setInterval(() => fetchTelemetry('simulator'), sec * 1000);
+        btn.textContent = 'Stop Auto-Poll';
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#15803d" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <title>{% block title %}PhytoGuard AI — Leaf Disease Grading &amp; Crop Care{% endblock %}</title>
+  <style>
+    :root {
+      --bg: #081c14;
+      --surface: #ffffff;
+      --nav-bg: #0f172a;
+      --primary: #15803d;
+      --primary-dark: #166534;
+      --primary-soft: #dcfce7;
+      --accent: #0284c7;
+      --accent-soft: #e0f2fe;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --warn: #d97706;
+      --warn-soft: #fef3c7;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: linear-gradient(160deg, #071710 0%, #0d281c 50%, #0a1f16 100%); background-attachment: fixed; color: var(--text); line-height: 1.5; }
+    a { color: var(--accent); text-decoration: none; }
+    nav.topbar {
+      background: var(--nav-bg);
+      color: #fff;
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.18);
+    }
+    .brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; font-size: 1.05rem; color: #fff; }
+    .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .nav-links { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+    .nav-links a {
+      color: #cbd5e1;
+      padding: 0.45rem 0.8rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    .nav-links a:hover, .nav-links a.active { background: #1e293b; color: #fff; }
+    .nav-links a.active { border-bottom: 2px solid #22c55e; }
+    .container { max-width: 1240px; margin: 1.5rem auto; padding: 0 1.25rem; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; box-shadow: 0 1px 3px rgba(15,23,42,0.05); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.15rem; }
+    .btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 1.05rem; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.88rem; transition: opacity 0.15s; }
+    .btn:hover { opacity: 0.92; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-dark { background: var(--nav-bg); color: #fff; }
+    .btn-amazon { background: #ff9900; color: #111; }
+    .btn-flipkart { background: #2874f0; color: #fff; }
+    .badge { display: inline-block; padding: 0.22rem 0.65rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+    .badge-Mild { background: var(--primary-soft); color: var(--primary-dark); }
+    .badge-Moderate { background: var(--warn-soft); color: var(--warn); }
+    .badge-Severe { background: var(--danger-soft); color: var(--danger); }
+    label { display: block; font-size: 0.84rem; font-weight: 600; color: var(--muted); margin: 0.65rem 0 0.25rem; }
+    input, select { width: 100%; padding: 0.52rem 0.7rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; background: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 0.65rem; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; color: var(--muted); font-weight: 700; }
+
+    /* Floating Smart Assistant (APSRTC-inspired interactive assistant) */
+    .assistant-fab {
+      position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 200;
+      background: var(--primary); color: #fff; border: none; border-radius: 999px;
+      padding: 0.8rem 1.2rem; font-weight: 700; cursor: pointer;
+      box-shadow: 0 8px 24px rgba(21,128,61,0.35);
+    }
+    .assistant-box {
+      position: fixed; right: 1.5rem; bottom: 5rem; width: 340px; max-width: calc(100vw - 2rem);
+      background: #fff; border: 1px solid var(--border); border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(15,23,42,0.2); z-index: 200; display: none; flex-direction: column; overflow: hidden;
+    }
+    .assistant-head { background: var(--nav-bg); color: #fff; padding: 0.8rem 1rem; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    .assistant-msgs { height: 240px; overflow-y: auto; padding: 0.75rem; background: #f8fafc; font-size: 0.86rem; display: flex; flex-direction: column; gap: 0.5rem; }
+    .msg-bot { background: #fff; border: 1px solid var(--border); padding: 0.55rem 0.75rem; border-radius: 10px; align-self: flex-start; max-width: 88%; }
+    .msg-user { background: var(--primary); color: #fff; padding: 0.55rem 0.75rem; border-radius: 10px; align-self: flex-end; max-width: 88%; }
+    .assistant-input { display: flex; gap: 0.4rem; padding: 0.6rem; border-top: 1px solid var(--border); background: #fff; }
+    .assistant-input input { flex: 1; }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <nav class="topbar">
+    <a href="{% url 'home' %}" class="brand">
+      <span class="brand-dot"></span>
+      <span>PhytoGuard AI</span>
+    </a>
+    <div class="nav-links">
+      <a href="{% url 'home' %}" class="{% if active_page == 'home' %}active{% endif %}">Overview &amp; Camera</a>
+      <a href="{% url 'scan_direct' %}" class="{% if active_page == 'scan_direct' %}active{% endif %}">Scan Leaf</a>
+      <a href="{% url 'farm_map' %}" class="{% if active_page == 'map' %}active{% endif %}">Specialist Map</a>
+      <a href="{% url 'diagnosis_latest' %}" class="{% if active_page == 'diagnosis' %}active{% endif %}">Diagnosis</a>
+      <a href="{% url 'compare_scans' %}" class="{% if active_page == 'compare' %}active{% endif %}">Compare</a>
+      <a href="{% url 'history_list' %}" class="{% if active_page == 'history' %}active{% endif %}">History</a>
+      <a href="{% url 'alerts_list' %}" class="{% if active_page == 'alerts' %}active{% endif %}">Alerts</a>
+      <a href="{% url 'profile_view' %}" class="{% if active_page == 'profile' %}active{% endif %}">Profile</a>
+      <a href="/admin/" target="_blank">Admin</a>
+    </div>
+  </nav>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <button class="assistant-fab" onclick="toggleAssistant()">AI Agronomist</button>
+  <div class="assistant-box" id="assistantBox">
+    <div class="assistant-head">
+      <span>Multilingual AI Agronomist</span>
+      <div style="display:flex; gap:0.35rem; align-items:center;">
+        <select id="assistantLang" style="width:auto; padding:0.15rem 0.4rem; font-size:0.75rem; border-radius:6px;">
+          <option value="en">English</option>
+          <option value="te">తెలుగు (Telugu)</option>
+          <option value="hi">हिन्दी (Hindi)</option>
+          <option value="ta">தமிழ் (Tamil)</option>
+          <option value="kn">ಕನ್ನಡ (Kannada)</option>
+          <option value="ml">മലയാളം (Malayalam)</option>
+        </select>
+        <button onclick="toggleAssistant()" style="background:none;border:none;color:#fff;cursor:pointer;font-size:1rem;">&times;</button>
+      </div>
+    </div>
+    <div style="display:flex; gap:0.3rem; flex-wrap:wrap; padding:0.45rem 0.6rem; background:#f1f5f9; border-bottom:1px solid var(--border);">
+      <button type="button" onclick="quickAsk('Symptom summary')" style="font-size:0.72rem; padding:0.2rem 0.5rem; border-radius:999px; border:1px solid var(--border); background:#fff; cursor:pointer;">Symptom summary</button>
+      <button type="button" onclick="quickAsk('Check humidity impact')" style="font-size:0.72rem; padding:0.2rem 0.5rem; border-radius:999px; border:1px solid var(--border); background:#fff; cursor:pointer;">Check humidity impact</button>
+      <button type="button" onclick="quickAsk('Next steps')" style="font-size:0.72rem; padding:0.2rem 0.5rem; border-radius:999px; border:1px solid var(--border); background:#fff; cursor:pointer;">Next steps</button>
+    </div>
+    <div class="assistant-msgs" id="assistantMsgs">
+      <div class="msg-bot">Ask me by typing or using Voice (Mic) in English, Telugu, Hindi, Tamil, Kannada, or Malayalam.</div>
+    </div>
+    <div class="assistant-input">
+      <button type="button" class="btn btn-dark" onclick="startVoice()" title="Voice Input" style="padding:0.45rem 0.6rem;">&#127908;</button>
+      <input type="text" id="assistantQuery" placeholder="Ask a question..." onkeydown="if(event.key==='Enter') sendAssistant()" />
+      <button class="btn btn-primary" onclick="sendAssistant()">Send</button>
+    </div>
+  </div>
+
+  <script>
+    function toggleAssistant() {
+      const box = document.getElementById('assistantBox');
+      box.style.display = box.style.display === 'flex' ? 'none' : 'flex';
+    }
+    function quickAsk(text) {
+      document.getElementById('assistantQuery').value = text;
+      sendAssistant();
+    }
+    function speakText(text, lang) {
+      if (!('speechSynthesis' in window)) return;
+      const u = new SpeechSynthesisUtterance(text);
+      const map = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN', kn: 'kn-IN', ml: 'ml-IN' };
+      u.lang = map[lang] || 'en-IN';
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    }
+    function startVoice() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { alert('Voice input not supported in this browser.'); return; }
+      const rec = new SR();
+      const map = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN', kn: 'kn-IN', ml: 'ml-IN' };
+      rec.lang = map[document.getElementById('assistantLang').value] || 'en-IN';
+      rec.onresult = e => {
+        document.getElementById('assistantQuery').value = e.results[0][0].transcript;
+      };
+      rec.start();
+    }
+    async function sendAssistant() {
+      const inp = document.getElementById('assistantQuery');
+      const q = inp.value.trim();
+      if (!q) return;
+      const lang = document.getElementById('assistantLang').value;
+      const msgs = document.getElementById('assistantMsgs');
+      msgs.innerHTML += `<div class="msg-user">${q}</div>`;
+      inp.value = '';
+      const fd = new FormData();
+      fd.append('query', q);
+      fd.append('lang', lang);
+      const resp = await fetch('/api/assistant/', { method: 'POST', body: fd });
+      const data = await resp.json();
+      msgs.innerHTML += `<div class="msg-bot">${data.reply}</div>`;
+      msgs.scrollTop = msgs.scrollHeight;
+    }
+  </script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

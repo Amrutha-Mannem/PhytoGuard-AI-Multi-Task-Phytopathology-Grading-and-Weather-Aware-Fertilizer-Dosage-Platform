@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Nearest Plant Health Specialists — PhytoGuard AI{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:1rem;">
+  <h2 style="margin-top:0; color:var(--primary);">Nearest Crop &amp; Plant Health Specialists</h2>
+  <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-bottom:0.75rem;">
+    <button class="btn btn-primary" onclick="useLiveGPS()">Use Live GPS</button>
+    <input type="text" id="townSearch" placeholder="Search your town or city..." style="max-width:260px;" />
+    <button class="btn btn-accent" onclick="searchTown()">Find Specialists</button>
+    <a id="gmapsFallback" href="https://www.google.com/maps/search/plant+health+clinic+agriculture+specialist" target="_blank" rel="noopener" class="btn btn-dark">Google Maps Directory</a>
+  </div>
+  <p id="gpsReadout" style="font-size:0.84rem; color:var(--muted); margin:0 0 0.65rem;">Click "Use Live GPS" or search your location to locate the nearest plant health specialists.</p>
+  <div id="map" style="height:440px; border-radius:10px; border:1px solid var(--border);"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const map = L.map('map').setView([16.5062, 80.6480], 7);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri',
+    maxNativeZoom: 17,
+    maxZoom: 18
+  }).addTo(map);
+
+  const specialists = [
+    { name: 'ADA Plant Health & Crop Protection Office', phone: '8886612939 / 9440816767', lat: 15.8238, lng: 80.3522 },
+    { name: 'KVK & Agricultural College Plant Clinic', phone: '08643-224023', lat: 15.9044, lng: 80.4675 },
+    { name: 'Regional Plant Pathology & Agri Desk', phone: '0863-221 6461', lat: 16.3067, lng: 80.4365 },
+  ];
+  specialists.forEach(s =>
+    L.marker([s.lat, s.lng]).addTo(map).bindPopup(`<strong>${s.name}</strong><br>Phone: ${s.phone}`)
+  );
+
+  let userMarker = null;
+  function jumpTo(lat, lng, label) {
+    map.setView([lat, lng], 12);
+    if (userMarker) map.removeLayer(userMarker);
+    userMarker = L.marker([lat, lng]).addTo(map).bindPopup(`<strong>${label}</strong>`).openPopup();
+    document.getElementById('gpsReadout').textContent = `Pinned: ${label} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+    document.getElementById('gmapsFallback').href = `https://www.google.com/maps/search/plant+health+clinic+agriculture+specialist/@${lat},${lng},12z`;
+  }
+  function useLiveGPS() {
+    if (!navigator.geolocation) { alert('Geolocation not supported.'); return; }
+    navigator.geolocation.getCurrentPosition(pos => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      jumpTo(latitude, longitude, `Your Live GPS (±${Math.round(accuracy)}m)`);
+    }, () => alert('Live GPS requires HTTPS on phones (browser security). Please type your town/city in the search box above.'));
+  }
+  async function searchTown() {
+    const q = document.getElementById('townSearch').value.trim();
+    if (!q) return;
+    const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}`);
+    const data = await resp.json();
+    if (data.length > 0) {
+      jumpTo(parseFloat(data[0].lat), parseFloat(data[0].lon), data[0].display_name);
+    } else {
+      alert('Location not found.');
+    }
+  }
+</script>
+{% endblock %}

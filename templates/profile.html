@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}User Profile — PhytoGuard AI{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:600px;">
+  <h2 style="margin-top:0; color:var(--primary);">User Profile &amp; Preferences</h2>
+  {% if saved %}
+    <div style="background:var(--primary-soft); color:var(--primary-dark); padding:0.6rem 0.9rem; border-radius:8px; margin-bottom:0.75rem;">Profile saved!</div>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <label>Full Name</label>
+    <input type="text" name="name" value="{{ profile.name }}" required />
+    <label>Location (Town / District)</label>
+    <input type="text" name="location" value="{{ profile.location }}" required />
+    <label>Preferred Language</label>
+    <select name="preferred_language">
+      <option value="en" {% if profile.preferred_language == 'en' %}selected{% endif %}>English</option>
+      <option value="te" {% if profile.preferred_language == 'te' %}selected{% endif %}>Telugu (తెలుగు)</option>
+    </select>
+    <label>Crop Preferences</label>
+    <input type="text" name="crop_preferences" value="{{ profile.crop_preferences }}" />
+    <button type="submit" class="btn btn-primary" style="margin-top:0.85rem;">Save Profile</button>
+  </form>
+</div>
+{% endblock %}

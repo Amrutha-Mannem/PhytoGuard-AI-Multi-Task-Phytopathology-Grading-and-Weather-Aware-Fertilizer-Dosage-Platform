@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Report #{{ report.id }} — {{ report.title }}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #111; }
+    h1, h2 { color: #1b5e20; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+    th, td { border: 1px solid #ccc; padding: 0.5rem; text-align: left; }
+    .no-print { margin-bottom: 1rem; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <button onclick="window.print()">Print / Save as PDF</button>
+  </div>
+  <h1>Phytopathology &amp; Fertilizer Dosage Report #{{ report.id }}</h1>
+  <p><strong>Date:</strong> {{ report.created_at }} | <strong>Crop:</strong> {{ report.capture.crop_type }} ({{ report.capture.crop_stage }})</p>
+  <p><strong>Diagnosis:</strong> {{ report.prediction.predicted_class }} ({{ report.prediction.confidence }}%)</p>
+  <p><strong>Severity:</strong> {{ report.prediction.severity_grade }} ({{ report.prediction.severity_score }}%)</p>
+
+  {% if report.dosage %}
+  <h2>Recommended Fertilizers &amp; Buy Links</h2>
+  <table>
+    <thead><tr><th>Product</th><th>Per Acre</th><th>Total</th><th>Amazon</th><th>Flipkart</th></tr></thead>
+    <tbody>
+      {% for p in report.dosage.recommended_products %}
+      <tr>
+        <td>{{ p.product }}</td>
+        <td>{{ p.dosage_per_acre }} {{ p.unit }}</td>
+        <td>{{ p.total_dosage }} {{ p.unit }}</td>
+        <td><a href="{{ p.amazon_url }}">{{ p.amazon_url }}</a></td>
+        <td><a href="{{ p.flipkart_url }}">{{ p.flipkart_url }}</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if report.escalation_log %}
+  <h2>Urgent Plant Expert Escalation Contacts</h2>
+  <ul>
+    {% for c in contacts %}
+      <li><strong>{{ c.name }}</strong> — {{ c.clinic_or_office }} ({{ c.district }}): {{ c.phone_primary }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</body>
+</html>

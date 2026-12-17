@@ -1,0 +1,9 @@
+{
+  "name": "PhytoGuard AI",
+  "short_name": "PhytoGuard",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#15803d",
+  "description": "Multi-Task Phytopathology Grading and Live Telemetry-Driven Fertilizer Dosage Platform"
+}
