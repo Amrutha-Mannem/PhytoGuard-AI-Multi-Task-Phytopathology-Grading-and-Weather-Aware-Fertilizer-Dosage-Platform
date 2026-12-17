@@ -77,3 +77,25 @@ class PlatformIntegrationTests(TestCase):
         with patch("telemetry.weather.requests.get", side_effect=ConnectionError("offline")):
             w_off = fetch_live_weather(hub="Guntur")
             self.assertEqual(w_off["source_badge"], "Offline / Simulated")
+
+
+    def test_ml_admin_requires_staff_and_loads(self):
+        from django.contrib.auth import get_user_model
+        resp = self.client.get(reverse("ml_admin_dashboard"))
+        self.assertEqual(resp.status_code, 302)  # redirects to admin login
+        self.assertIn("/ml-admin/login/", resp["Location"])
+
+        User = get_user_model()
+        regular = User.objects.create_user("farmer1", "f@b.com", "pass123")
+        self.client.force_login(regular)
+        resp_user = self.client.get(reverse("ml_admin_dashboard"))
+        self.assertEqual(resp_user.status_code, 302)  # non-admin blocked from training/datasets
+
+        admin_user = User.objects.create_superuser("testadmin", "a@b.com", "pass123")
+        self.client.force_login(admin_user)
+        resp2 = self.client.get(reverse("ml_admin_dashboard"))
+        self.assertEqual(resp2.status_code, 200)
+
+        # Admin can delete regular user
+        self.client.post(reverse("ml_admin_dashboard"), {"action": "delete_user", "user_id": regular.id})
+        self.assertFalse(User.objects.filter(username="farmer1").exists())

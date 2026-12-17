@@ -55,3 +55,76 @@ class PathologyPrediction(models.Model):
 
     def __str__(self) -> str:
         return f"{self.predicted_class} ({self.severity_grade}: {self.severity_score:.1f}%)"
+
+
+class DatasetSource(models.Model):
+    """Registered leaf disease dataset for training and evaluation."""
+
+    name = models.CharField(max_length=160)
+    crop_scope = models.CharField(max_length=80, blank=True, default="Multi-Class")
+    root_path = models.CharField(max_length=400)
+    val_path = models.CharField(max_length=400, blank=True, default="")
+    test_path = models.CharField(max_length=400, blank=True, default="")
+    total_images = models.PositiveIntegerField(default=0)
+    num_classes = models.PositiveIntegerField(default=0)
+    class_distribution = models.JSONField(default=dict, blank=True)
+    corrupt_count = models.PositiveIntegerField(default=0)
+    duplicate_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.total_images} imgs, {self.num_classes} classes)"
+
+
+class ModelVersion(models.Model):
+    """Versioned multi-task vision model checkpoint with evaluation metrics."""
+
+    version_tag = models.CharField(max_length=80)
+    artifact_path = models.CharField(max_length=400)
+    dataset = models.ForeignKey(DatasetSource, on_delete=models.SET_NULL, null=True, blank=True)
+    epochs = models.PositiveIntegerField(default=5)
+    batch_size = models.PositiveIntegerField(default=16)
+    learning_rate = models.FloatField(default=1e-3)
+    optimizer_name = models.CharField(max_length=32, default="Adam")
+    metrics = models.JSONField(default=dict, blank=True)
+    is_active = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.version_tag} ({'ACTIVE' if self.is_active else 'inactive'})"
+
+
+class TrainingSession(models.Model):
+    """Tracks background vision training runs, losses, metrics, and errors."""
+
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("running", "Running"),
+        ("completed", "Completed"),
+        ("failed", "Failed"),
+    ]
+
+    dataset = models.ForeignKey(DatasetSource, on_delete=models.SET_NULL, null=True, blank=True)
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="pending")
+    epochs = models.PositiveIntegerField(default=5)
+    batch_size = models.PositiveIntegerField(default=16)
+    learning_rate = models.FloatField(default=1e-3)
+    optimizer_name = models.CharField(max_length=32, default="Adam")
+    history = models.JSONField(default=dict, blank=True)
+    metrics = models.JSONField(default=dict, blank=True)
+    error_message = models.TextField(blank=True, default="")
+    model_version = models.ForeignKey(ModelVersion, on_delete=models.SET_NULL, null=True, blank=True)
+    started_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+
+    def __str__(self) -> str:
+        return f"Session #{self.id} ({self.status})"

@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — PhytoGuard AI{% endblock %}
+
+{% block content %}
+{% if messages %}
+  {% for m in messages %}
+    <div style="background:#10b981; color:#052e16; font-weight:700; padding:0.75rem 1rem; border-radius:10px; margin-bottom:1rem; display:flex; justify-content:space-between; align-items:center;">
+      <span>{{ m }}</span>
+      <button onclick="this.parentElement.remove()" style="background:none;border:none;font-size:1.1rem;cursor:pointer;color:#052e16;">&times;</button>
+    </div>
+  {% endfor %}
+{% endif %}
+
+<div style="background:#0b172a; border:1px solid #1e3a5f; color:#fff; border-radius:12px; padding:1.25rem; margin-bottom:1.15rem;">
+  <h1 style="margin:0 0 0.25rem; font-size:1.45rem; color:#38bdf8;">&#128737; Admin Dashboard</h1>
+  <p style="margin:0; color:#94a3b8; font-size:0.9rem;">Admin-only dataset ingestion, PyTorch model training, version activation, and user management.</p>
+</div>
+
+<!-- KPI Cards -->
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:0.85rem; margin-bottom:1.15rem;">
+  <div style="background:#0b172a; border:1px solid #1e3a5f; border-radius:12px; padding:1.1rem; text-align:center;">
+    <div style="font-size:0.82rem; color:#94a3b8;">System Users</div>
+    <div style="font-size:1.6rem; font-weight:800; color:#38bdf8;">{{ total_users }}</div>
+  </div>
+  <div style="background:#0b172a; border:1px solid #1e3a5f; border-radius:12px; padding:1.1rem; text-align:center;">
+    <div style="font-size:0.82rem; color:#94a3b8;">Predictions</div>
+    <div style="font-size:1.6rem; font-weight:800; color:#4ade80;">{{ total_predictions }}</div>
+  </div>
+  <div style="background:#0b172a; border:1px solid #1e3a5f; border-radius:12px; padding:1.1rem; text-align:center;">
+    <div style="font-size:0.82rem; color:#94a3b8;">Datasets ({{ total_images }} imgs)</div>
+    <div style="font-size:1.6rem; font-weight:800; color:#fbbf24;">{{ total_datasets }}</div>
+  </div>
+  <div style="background:#0b172a; border:1px solid #1e3a5f; border-radius:12px; padding:1.1rem; text-align:center;">
+    <div style="font-size:0.82rem; color:#94a3b8;">Models ({{ total_sessions }} runs)</div>
+    <div style="font-size:1.6rem; font-weight:800; color:#38bdf8;">{{ total_models }}</div>
+  </div>
+  <div style="background:#0b172a; border:1px solid #1e3a5f; border-radius:12px; padding:1.1rem; text-align:center;">
+    <div style="font-size:0.82rem; color:#94a3b8;">Active Model</div>
+    <div style="font-size:1rem; font-weight:800; color:#4ade80; margin-top:0.35rem;">{{ active_model.version_tag|default:"phyto-seed-v1" }}</div>
+  </div>
+</div>
+
+<!-- Upload Training Dataset + Vision Training -->
+<div class="grid" style="margin-bottom:1.15rem;">
+  <div class="card">
+    <h2 style="margin-top:0; color:var(--primary);">1. Upload Training Dataset</h2>
+    <form method="post" style="margin-bottom:1rem;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="register_path" />
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+        <div><label>Dataset Name</label><input type="text" name="dataset_name" placeholder="e.g. PlantVillage Color" required /></div>
+        <div><label>Crop / Scope</label><input type="text" name="crop_scope" value="Multi-Class" /></div>
+      </div>
+      <label>Train Folder Path</label>
+      <input type="text" name="root_path" placeholder="C:\path\to\train" required />
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+        <div><label>Validation Path (Optional)</label><input type="text" name="val_path" placeholder="C:\path\to\val" /></div>
+        <div><label>Test Path (Optional)</label><input type="text" name="test_path" placeholder="C:\path\to\test" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary" style="margin-top:0.65rem;">Store Dataset</button>
+    </form>
+
+    <form method="post" enctype="multipart/form-data" style="border-top:1px solid var(--border); padding-top:0.75rem;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="upload_zip" />
+      <label>Or Upload ZIP Archive</label>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
+        <input type="text" name="dataset_name" placeholder="ZIP Dataset Name" required />
+        <input type="file" name="dataset_zip" accept=".zip" required />
+      </div>
+      <button type="submit" class="btn btn-accent" style="margin-top:0.5rem;">Upload &amp; Extract ZIP</button>
+    </form>
+
+    <div style="margin-top:1rem; border-top:1px solid var(--border); padding-top:0.75rem;">
+      <strong>Uploaded Datasets</strong>
+      {% for d in datasets %}
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; padding:0.45rem 0; border-bottom:1px solid var(--border); font-size:0.84rem;">
+          <div style="overflow:hidden; text-overflow:ellipsis;"><strong>{{ d.name }}</strong><br><small style="color:var(--muted);">{{ d.root_path }}</small></div>
+          <span class="badge badge-Mild" style="white-space:nowrap;">{{ d.total_images }} Images</span>
+        </div>
+      {% empty %}
+        <p style="font-size:0.84rem; color:var(--muted);">No datasets registered yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Vision & Dosage Training -->
+  <div class="card">
+    <h2 style="margin-top:0; color:var(--primary);">2. Vision &amp; Dosage Training Center</h2>
+    {% if has_running %}
+      <div style="background:var(--warn-soft); color:var(--warn); padding:0.55rem 0.75rem; border-radius:8px; margin-bottom:0.75rem; font-size:0.86rem; font-weight:600;">
+        Training in progress... page will auto-refresh every 10 seconds.
+      </div>
+    {% endif %}
+    <form method="post" style="margin-bottom:1rem;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="start_training" />
+      <label>Select Stored Dataset</label>
+      <select name="dataset_id" required>
+        {% for d in datasets %}
+          <option value="{{ d.id }}">{{ d.name }} ({{ d.total_images }} imgs, {{ d.num_classes }} classes)</option>
+        {% endfor %}
+      </select>
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.5rem;">
+        <div><label>Epochs</label><input type="number" name="epochs" value="3" min="1" /></div>
+        <div><label>Batch Size</label><input type="number" name="batch_size" value="64" min="4" /></div>
+        <div><label>LR</label><input type="number" step="0.0001" name="learning_rate" value="0.001" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary" style="margin-top:0.75rem;">Start Background Training</button>
+    </form>
+    <form method="post" style="border-top:1px solid var(--border); padding-top:0.75rem;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="generate_dosage" />
+      <button type="submit" class="btn btn-dark">Regenerate Dosage Artifact (ml/train_dosage.py)</button>
+    </form>
+  </div>
+</div>
+
+<!-- Model Versions -->
+<div class="card" style="margin-bottom:1.15rem;">
+  <h2 style="margin-top:0;">3. Model Version Management</h2>
+  <table>
+    <thead><tr><th>Version</th><th>Dataset</th><th>Epochs / BS / LR</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>
+      {% for m in models %}
+      <tr>
+        <td><strong>{{ m.version_tag }}</strong></td>
+        <td>{{ m.dataset.name|default:"-" }}</td>
+        <td>{{ m.epochs }} / {{ m.batch_size }} / {{ m.learning_rate }}</td>
+        <td>{% if m.is_active %}<span class="badge badge-Mild">ACTIVE</span>{% else %}Inactive{% endif %}</td>
+        <td>
+          {% if not m.is_active %}
+          <form method="post" style="display:inline;">{% csrf_token %}<input type="hidden" name="action" value="activate_model" /><input type="hidden" name="version_id" value="{{ m.id }}" /><button class="btn btn-primary">Activate</button></form>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5">No trained model versions registered yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Training History -->
+<div class="card" style="margin-bottom:1.15rem;">
+  <h2 style="margin-top:0;">4. Training History</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Dataset</th><th>Status</th><th>Started</th><th>Completed</th><th>Model / Error</th></tr></thead>
+    <tbody>
+      {% for s in sessions %}
+      <tr>
+        <td>#{{ s.id }}</td>
+        <td>{{ s.dataset.name|default:"-" }}</td>
+        <td><span class="badge badge-{% if s.status == 'completed' %}Mild{% elif s.status == 'failed' %}Severe{% else %}Moderate{% endif %}">{{ s.status|upper }}</span></td>
+        <td>{{ s.started_at|date:"Y-m-d H:i" }}</td>
+        <td>{{ s.completed_at|date:"Y-m-d H:i"|default:"-" }}</td>
+        <td>{{ s.model_version.version_tag|default:s.error_message|truncatechars:60 }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6">No training sessions yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Registered Users Management -->
+<div class="card">
+  <h2 style="margin-top:0;">5. Registered Users</h2>
+  <table>
+    <thead><tr><th>Full Name</th><th>Username</th><th>Email</th><th>Role</th><th>Registration Date</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.get_full_name|default:u.username }}</td>
+        <td><strong>{{ u.username }}</strong></td>
+        <td>{{ u.email|default:"-" }}</td>
+        <td>
+          {% if u.is_staff %}
+            <span class="badge badge-Severe">admin</span>
+          {% else %}
+            <span class="badge badge-Mild">user</span>
+          {% endif %}
+        </td>
+        <td>{{ u.date_joined|date:"Y-m-d H:i" }}</td>
+        <td>
+          {% if u.is_superuser %}
+            <span class="badge badge-Mild">Active Admin</span>
+          {% else %}
+            <form method="post" style="display:inline;">{% csrf_token %}<input type="hidden" name="action" value="toggle_user" /><input type="hidden" name="user_id" value="{{ u.id }}" /><button class="btn btn-dark">{% if u.is_active %}Deactivate{% else %}Activate{% endif %}</button></form>
+            <form method="post" style="display:inline;" onsubmit="return confirm('Delete user {{ u.username }}?');">{% csrf_token %}<input type="hidden" name="action" value="delete_user" /><input type="hidden" name="user_id" value="{{ u.id }}" /><button class="btn" style="background:var(--danger); color:#fff;">Delete</button></form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if has_running %}
+<script>setTimeout(() => location.reload(), 10000);</script>
+{% endif %}
+{% endblock %}

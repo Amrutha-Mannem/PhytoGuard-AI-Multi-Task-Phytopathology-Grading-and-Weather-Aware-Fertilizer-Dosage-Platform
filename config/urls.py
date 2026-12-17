@@ -4,9 +4,21 @@ from django.contrib import admin
 from django.urls import path
 
 from records import views
+from vision.views import (
+    admin_login_view,
+    logout_view,
+    ml_admin_dashboard,
+    user_login_view,
+    user_register_view,
+)
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("ml-admin/", ml_admin_dashboard, name="ml_admin_dashboard"),
+    path("ml-admin/login/", admin_login_view, name="admin_login"),
+    path("login/", user_login_view, name="user_login"),
+    path("register/", user_register_view, name="user_register"),
+    path("logout/", logout_view, name="logout"),
     path("", views.home, name="home"),
     path("scan/direct/", views.scan_direct, name="scan_direct"),
     path("map/", views.farm_map, name="farm_map"),
@@ -24,6 +36,7 @@ urlpatterns = [
     path("reports/export/json/", views.export_reports_json, name="export_reports_json"),
     path("reports/<int:pk>/pdf/", views.export_report_pdf, name="export_report_pdf"),
     path("reports/<int:pk>/print/", views.print_report, name="print_report"),
+    path("docs/thesis/", views.download_thesis_doc, name="download_thesis_doc"),
 ]
 
 if settings.DEBUG:

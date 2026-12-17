@@ -487,3 +487,17 @@ def print_report(request, pk: int):
     )
     contacts = ExpertContact.objects.filter(is_active=True)
     return render(request, "print_report.html", {"report": report, "contacts": contacts})
+
+
+@require_GET
+def download_thesis_doc(request):
+    from django.http import FileResponse, Http404
+
+    doc_path = Path(settings.BASE_DIR) / "PhytoGuard_AI_Thesis_Report.docx"
+    if not doc_path.exists():
+        raise Http404("Thesis document not found.")
+    return FileResponse(
+        open(doc_path, "rb"),
+        as_attachment=True,
+        filename="PhytoGuard_AI_Thesis_Report.docx",
+    )

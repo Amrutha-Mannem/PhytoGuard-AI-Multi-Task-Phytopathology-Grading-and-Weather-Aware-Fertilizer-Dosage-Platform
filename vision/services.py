@@ -19,7 +19,7 @@ from ml.model import (
     load_or_create_model,
     preprocess_image,
 )
-from vision.models import LeafCapture, PathologyPrediction
+from vision.models import LeafCapture, ModelVersion, PathologyPrediction
 from vision.quality import assess_leaf_quality, segment_leaf_roi
 
 
@@ -33,7 +33,9 @@ def classify_severity_grade(score: float) -> str:
 
 def run_vision_pipeline(capture: LeafCapture) -> PathologyPrediction:
     """Run multi-task classification + severity grading + Grad-CAM on a LeafCapture."""
-    model, classes, version = load_or_create_model(settings.VISION_MODEL_PATH)
+    active_mv = ModelVersion.objects.filter(is_active=True).first()
+    model_path = active_mv.artifact_path if active_mv else settings.VISION_MODEL_PATH
+    model, classes, version = load_or_create_model(model_path)
 
     with Image.open(capture.image.path) as pil_img:
         orig_rgb = pil_img.convert("RGB")

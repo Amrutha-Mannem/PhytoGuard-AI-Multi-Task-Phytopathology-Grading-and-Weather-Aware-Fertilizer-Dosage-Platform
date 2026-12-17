@@ -4,6 +4,7 @@ __pycache__/
 *.pyc
 media/
 datasets_raw/
+dataset_local_raw/
 dataset_processed/
 dataset_plantseg/
 staticfiles/
