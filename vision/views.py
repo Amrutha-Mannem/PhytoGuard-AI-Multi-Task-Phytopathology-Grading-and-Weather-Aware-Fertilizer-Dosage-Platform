@@ -1,9 +1,18 @@
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import user_passes_test
+from django.http import JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET, require_POST
 
 from records.models import AnalysisReport
+from vision.ip_webcam import (
+    capture_ip_webcam_snapshot,
+    check_ip_webcam_connection,
+    mjpeg_stream_generator,
+    switch_ip_webcam_camera,
+)
 from vision.ml_admin import (
     activate_model_version,
     run_dosage_generation,
@@ -122,3 +131,40 @@ def ml_admin_dashboard(request):
             "users": users,
         },
     )
+
+
+@csrf_exempt
+@require_POST
+def ip_webcam_check(request):
+    url = request.POST.get("url", "")
+    result = check_ip_webcam_connection(url)
+    return JsonResponse(result, status=200 if result.get("ok") else 400)
+
+
+@require_GET
+def ip_webcam_stream(request):
+    url = request.GET.get("url", "")
+    try:
+        gen = mjpeg_stream_generator(url)
+        return StreamingHttpResponse(
+            gen, content_type="multipart/x-mixed-replace; boundary=frame"
+        )
+    except ValueError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+
+
+@csrf_exempt
+@require_POST
+def ip_webcam_snapshot(request):
+    url = request.POST.get("url", "")
+    data, status_code = capture_ip_webcam_snapshot(url)
+    return JsonResponse(data, status=status_code)
+
+
+@csrf_exempt
+@require_POST
+def ip_webcam_switch(request):
+    url = request.POST.get("url", "")
+    facing = request.POST.get("facing", "front")
+    data, status_code = switch_ip_webcam_camera(url, facing=facing)
+    return JsonResponse(data, status=status_code)

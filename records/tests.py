@@ -99,3 +99,49 @@ class PlatformIntegrationTests(TestCase):
         # Admin can delete regular user
         self.client.post(reverse("ml_admin_dashboard"), {"action": "delete_user", "user_id": regular.id})
         self.assertFalse(User.objects.filter(username="farmer1").exists())
+
+
+    def test_ip_webcam_helpers_and_endpoints(self):
+        from unittest.mock import MagicMock, patch
+        import cv2
+        import numpy as np
+        from vision.ip_webcam import normalize_base_url
+
+        self.assertEqual(normalize_base_url("10.184.51.238:8080/"), "http://10.184.51.238:8080")
+        with self.assertRaises(ValueError):
+            normalize_base_url("ftp://10.184.51.238")
+
+        # Encode a tiny test JPEG frame
+        img = np.zeros((32, 32, 3), dtype=np.uint8)
+        _, buf = cv2.imencode(".jpg", img)
+        jpg_bytes = buf.tobytes()
+
+        mock_cm = MagicMock()
+        mock_cm.__enter__.return_value.status = 200
+        mock_cm.__enter__.return_value.read.return_value = jpg_bytes
+
+        with patch("vision.ip_webcam.urllib.request.urlopen", return_value=mock_cm):
+            chk = self.client.post(reverse("ip_webcam_check"), {"url": "http://10.184.51.238:8080"})
+            self.assertEqual(chk.status_code, 200)
+            self.assertTrue(chk.json()["ok"])
+
+            snap = self.client.post(reverse("ip_webcam_snapshot"), {"url": "http://10.184.51.238:8080"})
+            self.assertEqual(snap.status_code, 200)
+            self.assertTrue(snap.json()["data_url"].startswith("data:image/jpeg;base64,"))
+
+            sw = self.client.post(reverse("ip_webcam_switch"), {"url": "http://10.184.51.238:8080", "facing": "front"})
+            self.assertEqual(sw.status_code, 200)
+            self.assertEqual(sw.json()["facing"], "front")
+
+    def test_39_class_dosage_mapping(self):
+        from agronomy.services import resolve_disease_protocols
+        from ml.train_dosage import DOSAGE_RULES
+
+        late = resolve_disease_protocols("Tomato___Late_blight", DOSAGE_RULES)
+        self.assertEqual(late[0]["product"], "Metalaxyl + Mancozeb")
+
+        esca = resolve_disease_protocols("Grape___Esca_(Black_Measles)", DOSAGE_RULES)
+        self.assertEqual(esca[0]["product"], "Mancozeb 75% WP")
+
+        healthy = resolve_disease_protocols("Apple___healthy", DOSAGE_RULES)
+        self.assertIn("Neem Oil", healthy[0]["product"])

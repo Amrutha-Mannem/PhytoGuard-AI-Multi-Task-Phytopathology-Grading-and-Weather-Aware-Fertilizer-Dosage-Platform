@@ -31,6 +31,35 @@ def _load_dosage_rules() -> dict:
     return DOSAGE_RULES
 
 
+def resolve_disease_protocols(predicted_class: str, rules: dict) -> list:
+    """Resolve treatment protocols for both legacy 7 classes and 39 PlantVillage Crop___Disease classes."""
+    protocols = rules["disease_protocols"]
+    if predicted_class in protocols:
+        return protocols[predicted_class]
+
+    cls = predicted_class.lower()
+    if "healthy" in cls:
+        return protocols["Healthy_Leaf"]
+    if "late_blight" in cls:
+        return protocols["Tomato_Late_Blight"]
+    if any(k in cls for k in ("early_blight", "target_spot", "leaf_spot", "leaf_mold", "septoria", "scab")):
+        return protocols["Tomato_Early_Blight"]
+    if "bacterial" in cls:
+        return protocols["Rice_Bacterial_Leaf_Blight"]
+    if any(k in cls for k in ("brown_spot", "esca", "black_rot", "leaf_blight", "haunglongbing")):
+        return protocols["Rice_Brown_Spot"]
+    if any(k in cls for k in ("rust", "powdery_mildew", "leaf_scorch", "smut")):
+        return protocols["Rice_Leaf_Smut"]
+    if "blast" in cls:
+        return protocols["Rice_Blast"]
+    if any(k in cls for k in ("virus", "curl", "mosaic", "spider_mites")):
+        return [
+            {"product": "Neem Oil 1500 ppm + Imidacloprid Shield", "base_per_acre": 250.0, "unit": "ml", "reason": "Controls sap-sucking vectors & mites"},
+            {"product": "NPK 19:19:19 Water Soluble + Micronutrients", "base_per_acre": 2.0, "unit": "kg", "reason": "Supports foliage recovery"},
+        ]
+    return protocols["Tomato_Early_Blight"]
+
+
 def compute_dosage_recommendation(
     prediction: PathologyPrediction,
     weather: Optional[dict] = None,
@@ -58,9 +87,7 @@ def compute_dosage_recommendation(
     if sm < 35.0:
         telemetry_factor -= 0.1
 
-    protocols = rules["disease_protocols"].get(
-        prediction.predicted_class, rules["disease_protocols"]["Healthy_Leaf"]
-    )
+    protocols = resolve_disease_protocols(prediction.predicted_class, rules)
 
     recommended_products: List[Dict[str, object]] = []
     for item in protocols:

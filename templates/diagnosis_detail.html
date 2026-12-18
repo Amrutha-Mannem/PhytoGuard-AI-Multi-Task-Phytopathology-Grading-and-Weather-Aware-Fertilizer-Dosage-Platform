@@ -31,9 +31,10 @@
       <span class="badge badge-{{ report.prediction.severity_grade }}">{{ report.prediction.severity_grade }} ({{ report.prediction.severity_score }}%)</span>
       {% if report.capture.plot_note %}&nbsp;|&nbsp; <strong>Plot:</strong> {{ report.capture.plot_note }}{% endif %}
     </p>
-    {% if report.prediction.confidence < confidence_threshold %}
+    {% if is_non_leaf or report.prediction.confidence < confidence_threshold %}
     <div style="background:var(--warn-soft); border:2px solid var(--warn); padding:0.85rem 1rem; border-radius:8px; margin-bottom:0.85rem; font-size:0.92rem;">
-      <strong>Unsure: retake a clear photo of a crop leaf.</strong> (Confidence {{ report.prediction.confidence }}% is below the {{ confidence_threshold }}% threshold — fertilizer &amp; fungicide advice is hidden.)
+      <strong>Unsure: retake a clear photo of a crop leaf.</strong>
+      {% if is_non_leaf %}(No crop leaf detected — background frame){% else %}(Confidence {{ report.prediction.confidence }}% is below the {{ confidence_threshold }}% threshold){% endif %} — fertilizer &amp; fungicide advice is hidden.
     </div>
     {% endif %}
     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:1rem;">
@@ -99,9 +100,9 @@
   </div>
   {% endif %}
 
-  {% if report.dosage and report.prediction.confidence >= confidence_threshold %}
+  {% if report.dosage and not is_non_leaf and report.prediction.confidence >= confidence_threshold %}
   <div class="card" style="margin-bottom:1.15rem;">
-    <h2 style="margin-top:0;">Telemetry-Driven Fertilizer Dosage &amp; Buy Links</h2>
+    <h2 style="margin-top:0;">Weather-Aware Fertilizer Dosage &amp; Buy Links</h2>
     <p><strong>Application Timing:</strong> {{ report.dosage.application_timing }}</p>
     <ul>
       {% for alert in report.dosage.safety_alerts %}<li>{{ alert }}</li>{% endfor %}

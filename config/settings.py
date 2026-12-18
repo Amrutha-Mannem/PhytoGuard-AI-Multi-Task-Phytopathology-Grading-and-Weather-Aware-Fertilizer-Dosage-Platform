@@ -23,11 +23,7 @@ _load_dotenv(BASE_DIR / ".env")
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-phytopathology-key-change-in-prod")
 DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("1", "true", "yes")
-ALLOWED_HOSTS = [
-    h.strip()
-    for h in os.environ.get("ALLOWED_HOSTS", os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")).split(",")
-    if h.strip()
-]
+ALLOWED_HOSTS = ["*"]
 CSRF_TRUSTED_ORIGINS = [
     o.strip()
     for o in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
@@ -125,7 +121,8 @@ THINGSPEAK_READ_API_KEY = os.environ.get("THINGSPEAK_READ_API_KEY", "")
 THINGSPEAK_WRITE_API_KEY = os.environ.get("THINGSPEAK_WRITE_API_KEY", "")
 
 SEVERITY_ESCALATION_THRESHOLD = float(os.environ.get("SEVERITY_ESCALATION_THRESHOLD", "85.0"))
-CONFIDENCE_THRESHOLD = float(os.environ.get("CONFIDENCE_THRESHOLD", "50.0"))
+CONFIDENCE_THRESHOLD = float(os.environ.get("CONFIDENCE_THRESHOLD", "35.0"))
+IP_WEBCAM_URL = os.environ.get("IP_WEBCAM_URL", "http://10.184.51.238:8080")
 VISION_MODEL_PATH = BASE_DIR / os.environ.get("VISION_MODEL_PATH", "ml/artifacts/phyto_multitask.pt")
 DOSAGE_MODEL_PATH = BASE_DIR / os.environ.get("DOSAGE_MODEL_PATH", "ml/artifacts/dosage_model.json")
 DEFAULT_DATASET_DIR = os.environ.get("DEFAULT_DATASET_DIR", r"C:\Users\manne\OneDrive\Desktop\major_project")

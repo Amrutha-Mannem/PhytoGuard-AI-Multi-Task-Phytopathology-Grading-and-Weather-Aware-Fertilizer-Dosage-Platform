@@ -6,6 +6,10 @@ from django.urls import path
 from records import views
 from vision.views import (
     admin_login_view,
+    ip_webcam_check,
+    ip_webcam_snapshot,
+    ip_webcam_stream,
+    ip_webcam_switch,
     logout_view,
     ml_admin_dashboard,
 )
@@ -25,6 +29,10 @@ urlpatterns = [
     path("alerts/", views.alerts_list, name="alerts_list"),
     path("profile/", views.profile_view, name="profile_view"),
     path("api/analyze/", views.api_analyze, name="api_analyze"),
+    path("api/ip-webcam/check/", ip_webcam_check, name="ip_webcam_check"),
+    path("api/ip-webcam/stream/", ip_webcam_stream, name="ip_webcam_stream"),
+    path("api/ip-webcam/snapshot/", ip_webcam_snapshot, name="ip_webcam_snapshot"),
+    path("api/ip-webcam/switch/", ip_webcam_switch, name="ip_webcam_switch"),
     path("api/assistant/", views.api_assistant, name="api_assistant"),
     path("api/reminders/add/", views.api_add_reminder, name="api_add_reminder"),
     path("api/contacts/add/", views.api_add_contact, name="api_add_contact"),

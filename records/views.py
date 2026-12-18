@@ -109,6 +109,7 @@ def home(request):
             "kpi_reminders": kpi_reminders,
             "kpi_avg_conf": kpi_avg_conf,
             "reminders": reminders,
+            "ip_webcam_url": settings.IP_WEBCAM_URL,
         },
     )
 
@@ -130,6 +131,7 @@ def diagnosis_latest(request):
     contacts = ExpertContact.objects.filter(is_active=True)
     weather = fetch_live_weather()
     risk = compute_quantitative_risk(report.prediction, weather) if report else None
+    is_non_leaf = bool(report and "background_without_leaves" in report.prediction.predicted_class.lower())
     return render(
         request,
         "diagnosis_detail.html",
@@ -137,6 +139,7 @@ def diagnosis_latest(request):
             "active_page": "diagnosis",
             "report": report,
             "risk": risk,
+            "is_non_leaf": is_non_leaf,
             "contacts": contacts,
             "severity_threshold": settings.SEVERITY_ESCALATION_THRESHOLD,
             "confidence_threshold": settings.CONFIDENCE_THRESHOLD,
@@ -153,6 +156,7 @@ def diagnosis_detail(request, pk: int):
     contacts = ExpertContact.objects.filter(is_active=True)
     weather = fetch_live_weather()
     risk = compute_quantitative_risk(report.prediction, weather)
+    is_non_leaf = "background_without_leaves" in report.prediction.predicted_class.lower()
     return render(
         request,
         "diagnosis_detail.html",
@@ -160,6 +164,7 @@ def diagnosis_detail(request, pk: int):
             "active_page": "diagnosis",
             "report": report,
             "risk": risk,
+            "is_non_leaf": is_non_leaf,
             "contacts": contacts,
             "severity_threshold": settings.SEVERITY_ESCALATION_THRESHOLD,
             "confidence_threshold": settings.CONFIDENCE_THRESHOLD,
