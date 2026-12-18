@@ -1,31 +1,132 @@
 {% extends "base.html" %}
-{% block title %}Overview &amp; Live Camera — PhytoGuard AI{% endblock %}
+{% block title %}PhytoGuard AI — Mobile IP Webcam &amp; Leaf Disease Platform{% endblock %}
 
 {% block content %}
-<div class="card" style="background:linear-gradient(135deg,#07111a 0%,#0b2219 55%,#0f2f22 100%); color:#fff; margin-bottom:1.25rem; padding:1.75rem; border:1px solid #1e3a2f;">
+<style>
+  .mc-status-badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 0.84rem; background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+  .mc-dot { width: 10px; height: 10px; border-radius: 50%; background: #9ca3af; }
+  .mc-status-badge.connected { background: #dcfce7; color: #166534; border-color: #86efac; }
+  .mc-status-badge.connected .mc-dot { background: #16a34a; }
+  .mc-status-badge.connecting { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+  .mc-status-badge.connecting .mc-dot { background: #f59e0b; }
+  .mc-status-badge.error { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+  .mc-status-badge.error .mc-dot { background: #ef4444; }
+  .mc-stage { position: relative; background: #0f172a; border-radius: 12px; min-height: 250px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .mc-stage img { width: 100%; height: auto; max-height: 360px; object-fit: contain; display: none; }
+  .mc-placeholder { color: #cbd5e1; text-align: center; padding: 20px; font-size: 0.9rem; }
+  .mc-alert { margin-top: 10px; padding: 9px 12px; border-radius: 8px; font-size: 0.88rem; display: none; }
+  .mc-alert.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+  .mc-alert.success { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+</style>
+
+<div class="card" style="background:linear-gradient(135deg,#07111a 0%,#0b2219 55%,#0f2f22 100%); color:#fff; margin-bottom:1.25rem; padding:1.65rem; border:1px solid #1e3a2f;">
   <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:1.5rem; align-items:center;">
     <div>
       <span style="display:inline-block; font-size:0.74rem; font-weight:700; letter-spacing:0.06em; padding:0.28rem 0.7rem; border-radius:999px; background:rgba(34,197,94,0.14); color:#4ade80; border:1px solid rgba(34,197,94,0.35); margin-bottom:0.85rem;">
-        &#9679; LIVE WEATHER &amp; CV CROP CARE PLATFORM
+        &#9679; LIVE IP WEBCAM &amp; CV CROP CARE PLATFORM
       </span>
       <h1 style="margin:0 0 0.65rem; font-size:1.85rem; line-height:1.18;">
-        AI Phytopathology &amp; Live Weather-Driven Precision Crop Care
+        AI Phytopathology &amp; Live Phone Camera Crop Care
       </h1>
       <p style="margin:0 0 1.15rem; color:#cbd5e1; font-size:0.93rem;">
-        Upload or capture leaf photos directly from your phone or computer with explainable 3-panel Grad-CAM vision, local weather risk mapping, and calibrated treatment dosage.
+        Stream your Android phone camera wirelessly via IP Webcam to inspect crop leaves with 3-panel Grad-CAM vision, OpenWeather spray-window advisories, and calibrated treatment dosages.
       </p>
       <div style="display:flex; gap:0.65rem; flex-wrap:wrap; margin-bottom:1.25rem;">
-        <a href="#live-scanner" class="btn btn-primary" style="background:#10b981; color:#052e16;">Launch Live Camera &rarr;</a>
+        <a href="#ip-webcam-main" class="btn btn-primary" style="background:#10b981; color:#052e16;">Start Phone IP Webcam &rarr;</a>
         <a href="{% url 'scan_direct' %}" class="btn btn-dark" style="border:1px solid #334155;">Phone / Gallery Upload</a>
       </div>
       <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:0.75rem; border-top:1px solid rgba(148,163,184,0.2); padding-top:0.9rem; font-size:0.82rem;">
-        <div><strong style="font-size:1.05rem; color:#4ade80;">Multi-Task</strong><br><span style="color:#94a3b8;">CNN + Grad-CAM</span></div>
-        <div><strong style="font-size:1.05rem; color:#4ade80;">Open-Meteo</strong><br><span style="color:#94a3b8;">Live Weather</span></div>
-        <div><strong style="font-size:1.05rem; color:#4ade80;">Live from</strong><br><span style="color:#94a3b8;">Chirala &amp; AP Hubs</span></div>
+        <div><strong style="font-size:1.05rem; color:#4ade80;">39 Classes</strong><br><span style="color:#94a3b8;">CNN + Grad-CAM</span></div>
+        <div><strong style="font-size:1.05rem; color:#4ade80;">IP Webcam</strong><br><span style="color:#94a3b8;">Wireless Live Feed</span></div>
+        <div><strong style="font-size:1.05rem; color:#4ade80;">Live Weather</strong><br><span style="color:#94a3b8;">Spray &amp; Risk Alerts</span></div>
       </div>
     </div>
     <div>
       <img src="/static/hero_leaf.jpg" alt="AI PhytoScan Leaf Telemetry" style="width:100%; border-radius:14px; border:1px solid rgba(74,222,128,0.28); box-shadow:0 16px 40px rgba(0,0,0,0.45);" />
+    </div>
+  </div>
+</div>
+
+<!-- MAIN FEATURE: LIVE PHONE IP WEBCAM SCANNER -->
+<div id="ip-webcam-main" class="card" style="margin-bottom:1.25rem; border:2px solid #86efac;">
+  <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+    <div>
+      <h2 style="margin:0; color:var(--primary);">Live Phone Camera (IP Webcam) — Primary Leaf Scanner</h2>
+      <p style="margin:2px 0 0; font-size:0.88rem; color:var(--muted);">Connect your phone's IP Webcam app on the same Wi-Fi, capture a leaf photo, and run instant diagnosis.</p>
+    </div>
+    <div id="statusBadge" class="mc-status-badge">
+      <span class="mc-dot"></span>
+      <span id="statusText">Disconnected</span>
+    </div>
+  </div>
+
+  <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:8px;">
+    <input id="ipUrlInput" type="text" value="{{ ip_webcam_url }}" placeholder="http://10.184.51.238:8080" style="flex:1; min-width:220px;" />
+    <button id="startBtn" type="button" class="btn btn-primary">Start Camera</button>
+    <button id="stopBtn" type="button" class="btn btn-dark" disabled>Stop Camera</button>
+    <a href="{% url 'mobile_camera' %}" class="btn btn-accent">Full-Screen Mobile Cam</a>
+  </div>
+  <div id="alertBox" class="mc-alert"></div>
+
+  <div class="grid" style="margin-top:12px;">
+    <!-- 1. Live Stream -->
+    <div>
+      <h3 style="margin:0 0 8px; font-size:0.98rem;">1. Live Mobile Camera Feed</h3>
+      <div class="mc-stage">
+        <div id="livePlaceholder" class="mc-placeholder">Camera is stopped.<br>Click <strong>Start Camera</strong> to stream from your phone.</div>
+        <img id="liveStreamImg" alt="Live Mobile Camera Feed" />
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
+        <button id="captureBtn" type="button" class="btn btn-primary" disabled>Capture Image</button>
+        <button id="switchCamBtn" type="button" class="btn btn-accent" disabled>Switch to Front Cam</button>
+      </div>
+      <p id="streamMeta" style="font-size:0.82rem; color:var(--muted); margin:6px 0 0;"></p>
+    </div>
+
+    <!-- 2. Captured Preview & Analyze -->
+    <div>
+      <h3 style="margin:0 0 8px; font-size:0.98rem;">2. Captured Preview &amp; Analyze</h3>
+      <div class="mc-stage">
+        <div id="previewPlaceholder" class="mc-placeholder">No image captured yet.<br>Click <strong>Capture Image</strong> to freeze a frame.</div>
+        <img id="previewImg" alt="Captured Leaf Photo" />
+      </div>
+      <p id="captureMeta" style="font-size:0.82rem; color:var(--muted); margin:6px 0 0;"></p>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:8px;">
+        <div>
+          <label style="margin-top:0;">Crop Type</label>
+          <select id="cropTypeInput">
+            <option value="Tomato">Tomato</option>
+            <option value="Rice">Rice (Paddy)</option>
+            <option value="Potato">Potato</option>
+            <option value="Apple">Apple</option>
+            <option value="Grape">Grape</option>
+            <option value="Corn">Corn</option>
+            <option value="Pepper">Pepper</option>
+            <option value="Chilli">Chilli</option>
+            <option value="Cotton">Cotton</option>
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0;">Crop Stage</label>
+          <select id="cropStageInput">
+            <option value="Vegetative">Vegetative</option>
+            <option value="Seedling">Seedling</option>
+            <option value="Tillering">Tillering</option>
+            <option value="Flowering">Flowering</option>
+            <option value="Maturity">Maturity</option>
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0;">Area (Acres)</label>
+          <input id="areaInput" type="number" step="0.1" value="2.0" />
+        </div>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
+        <button id="retakeBtn" type="button" class="btn btn-dark" disabled>Retake</button>
+        <button id="analyzeBtn" type="button" class="btn btn-primary" disabled>Analyze Leaf &amp; View Diagnosis</button>
+      </div>
     </div>
   </div>
 </div>
@@ -50,46 +151,26 @@
   </div>
 </div>
 
-<!-- Live Camera + Interactive Model Processing -->
+<!-- Browser Webcam / Upload Fallback + Interactive Model Processing -->
 <div id="live-scanner" class="grid" style="margin-bottom:1.15rem;">
   <div class="card">
-    <h2 style="margin-top:0; color:var(--primary);">Live Leaf Camera Scanner</h2>
+    <h2 style="margin-top:0; color:var(--primary);">Laptop Webcam &amp; Quick Photo Upload</h2>
     <form id="camForm">
       {% csrf_token %}
       <input type="hidden" name="input_mode" value="direct_photo" />
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.6rem;">
-        <div>
-          <label>Crop Type</label>
-          <select name="crop_type">
-            <option value="Rice">Rice (Paddy)</option>
-            <option value="Tomato">Tomato</option>
-            <option value="Chilli">Chilli</option>
-            <option value="Cotton">Cotton</option>
-          </select>
-        </div>
-        <div>
-          <label>Field Area (Acres)</label>
-          <input type="number" step="0.1" name="field_area_acres" value="2.0" />
-        </div>
-      </div>
       <label>Field / Plot Note (Optional)</label>
       <input type="text" name="plot_note" placeholder="e.g., North Plot B2 - Chirala" />
       <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.75rem;">
-        <button type="button" class="btn btn-accent" onclick="startWebcam()">Open Camera</button>
+        <button type="button" class="btn btn-accent" onclick="startWebcam()">Open Laptop Webcam</button>
         <button type="button" class="btn btn-primary" onclick="captureWebcam()">Capture &amp; Analyze</button>
         <label class="btn btn-dark" style="margin:0; cursor:pointer; color:#fff;">
-          Mobile Rear Camera
+          Phone Rear Camera
           <input type="file" name="image" accept="image/*" capture="environment" style="display:none;" onchange="submitMobilePhoto(this)" />
         </label>
         <a href="{% url 'scan_direct' %}" class="btn btn-dark">Manual Upload</a>
       </div>
       <video id="webcamVideo" autoplay playsinline style="display:none; width:100%; margin-top:0.75rem; border-radius:8px; border:1px solid var(--border);"></video>
       <canvas id="webcamCanvas" style="display:none;"></canvas>
-
-      <div style="margin-top:0.85rem; padding-top:0.75rem; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
-        <span style="font-size:0.85rem; color:var(--muted);">Need wireless phone streaming over Wi-Fi?</span>
-        <a href="{% url 'mobile_camera' %}" class="btn btn-accent">Open Mobile Camera (IP Webcam) &rarr;</a>
-      </div>
     </form>
   </div>
 
@@ -97,9 +178,9 @@
     <h2 style="margin-top:0;">Interactive Model Processing</h2>
     <div id="pipelineSteps" style="display:flex; flex-direction:column; gap:0.45rem; font-size:0.86rem; margin-bottom:0.85rem;">
       <div id="step1" style="padding:0.45rem 0.7rem; border-radius:8px; background:#f8fafc; border:1px solid var(--border);">1. OpenCV Quality Gate (Blur / Glare / Contrast)</div>
-      <div id="step2" style="padding:0.45rem 0.7rem; border-radius:8px; background:#f8fafc; border:1px solid var(--border);">2. Multi-Task CNN (Disease + Severity %)</div>
+      <div id="step2" style="padding:0.45rem 0.7rem; border-radius:8px; background:#f8fafc; border:1px solid var(--border);">2. Multi-Task CNN (39 Classes + Severity %)</div>
       <div id="step3" style="padding:0.45rem 0.7rem; border-radius:8px; background:#f8fafc; border:1px solid var(--border);">3. 3-Panel Grad-CAM Explainability</div>
-      <div id="step4" style="padding:0.45rem 0.7rem; border-radius:8px; background:#f8fafc; border:1px solid var(--border);">4. Telemetry Dosage &amp; Escalation Check</div>
+      <div id="step4" style="padding:0.45rem 0.7rem; border-radius:8px; background:#f8fafc; border:1px solid var(--border);">4. Weather Dosage &amp; Escalation Check</div>
     </div>
     <div id="camResult">
       {% if latest_report %}
@@ -108,7 +189,7 @@
         </p>
         <a href="{% url 'diagnosis_detail' latest_report.id %}" class="btn btn-primary" style="margin-top:0.5rem;">View 3-Panel Grad-CAM &amp; Dosage</a>
       {% else %}
-        <p style="color:var(--muted); margin:0;">Open camera and capture a leaf to see live model processing.</p>
+        <p style="color:var(--muted); margin:0;">Capture a leaf to see live model processing.</p>
       {% endif %}
     </div>
   </div>
@@ -162,6 +243,144 @@
 
 {% block extra_js %}
 <script>
+  const csrfToken = document.querySelector('#camForm [name=csrfmiddlewaretoken]').value;
+
+  // --- Primary IP Webcam Controls ---
+  (function () {
+    const CHECK_URL = "{% url 'ip_webcam_check' %}";
+    const STREAM_URL = "{% url 'ip_webcam_stream' %}";
+    const CAPTURE_URL = "{% url 'ip_webcam_snapshot' %}";
+    const SWITCH_URL = "{% url 'ip_webcam_switch' %}";
+    const ANALYZE_URL = "{% url 'api_analyze' %}";
+
+    const ipUrlInput = document.getElementById('ipUrlInput');
+    const statusBadge = document.getElementById('statusBadge');
+    const statusText = document.getElementById('statusText');
+    const alertBox = document.getElementById('alertBox');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const captureBtn = document.getElementById('captureBtn');
+    const switchCamBtn = document.getElementById('switchCamBtn');
+    const retakeBtn = document.getElementById('retakeBtn');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const liveStreamImg = document.getElementById('liveStreamImg');
+    const livePlaceholder = document.getElementById('livePlaceholder');
+    const previewImg = document.getElementById('previewImg');
+    const previewPlaceholder = document.getElementById('previewPlaceholder');
+    const streamMeta = document.getElementById('streamMeta');
+    const captureMeta = document.getElementById('captureMeta');
+
+    let activeBaseUrl = '', capturedDataUrl = '', isStreaming = false, isSwitching = false, currentFacing = 'back';
+
+    function setStatus(st, txt) {
+      statusBadge.className = 'mc-status-badge' + (st ? ' ' + st : '');
+      statusText.textContent = txt;
+    }
+    function showAlert(kind, msg) { alertBox.className = 'mc-alert ' + kind; alertBox.textContent = msg; }
+    function clearAlert() { alertBox.className = 'mc-alert'; alertBox.textContent = ''; }
+    function setCaptured(url, meta) {
+      capturedDataUrl = url || '';
+      previewImg.src = capturedDataUrl;
+      previewImg.style.display = capturedDataUrl ? 'block' : 'none';
+      previewPlaceholder.style.display = capturedDataUrl ? 'none' : 'block';
+      captureMeta.textContent = meta || '';
+      retakeBtn.disabled = !capturedDataUrl;
+      analyzeBtn.disabled = !capturedDataUrl;
+    }
+    function stopCamera(msg) {
+      isStreaming = false; isSwitching = false;
+      liveStreamImg.onerror = null; liveStreamImg.src = ''; liveStreamImg.style.display = 'none';
+      livePlaceholder.style.display = 'block';
+      startBtn.disabled = false; stopBtn.disabled = true; captureBtn.disabled = true; switchCamBtn.disabled = true;
+      streamMeta.textContent = ''; setStatus('', 'Disconnected');
+      if (msg) showAlert('error', msg);
+    }
+
+    startBtn.addEventListener('click', async () => {
+      const rawUrl = ipUrlInput.value.trim();
+      if (!rawUrl) { showAlert('error', 'Enter your phone IP Webcam URL first.'); return; }
+      clearAlert(); setStatus('connecting', 'Connecting...'); startBtn.disabled = true;
+      try {
+        const r = await fetch(CHECK_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+          body: JSON.stringify({ url: rawUrl })
+        });
+        const d = await r.json();
+        if (!r.ok || !d.ok) { setStatus('error', 'Connection Failed'); startBtn.disabled = false; showAlert('error', d.error || 'Connection failed'); return; }
+        activeBaseUrl = d.base_url; ipUrlInput.value = activeBaseUrl; isStreaming = true;
+        liveStreamImg.onerror = () => { if (isStreaming && !isSwitching) { stopCamera('Stream disconnected.'); setStatus('error', 'Disconnected'); } };
+        liveStreamImg.src = STREAM_URL + '?url=' + encodeURIComponent(activeBaseUrl) + '&t=' + Date.now();
+        liveStreamImg.style.display = 'block'; livePlaceholder.style.display = 'none';
+        stopBtn.disabled = false; captureBtn.disabled = false; switchCamBtn.disabled = false;
+        streamMeta.textContent = `Connected to ${activeBaseUrl} (${d.width}x${d.height})`;
+        setStatus('connected', 'Connected — Live');
+        showAlert('success', 'Connected to Android IP Webcam.');
+      } catch (e) { setStatus('error', 'Error'); startBtn.disabled = false; showAlert('error', e.message); }
+    });
+
+    stopBtn.addEventListener('click', () => { clearAlert(); stopCamera(''); });
+
+    switchCamBtn.addEventListener('click', async () => {
+      if (!activeBaseUrl) return;
+      const next = currentFacing === 'back' ? 'front' : 'back';
+      isSwitching = true; switchCamBtn.disabled = true;
+      try {
+        const r = await fetch(SWITCH_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+          body: JSON.stringify({ url: activeBaseUrl, facing: next })
+        });
+        const d = await r.json();
+        if (r.ok && d.ok) {
+          currentFacing = d.facing;
+          setTimeout(() => { if (isStreaming) liveStreamImg.src = STREAM_URL + '?url=' + encodeURIComponent(activeBaseUrl) + '&t=' + Date.now(); isSwitching = false; }, 700);
+          switchCamBtn.textContent = currentFacing === 'back' ? 'Switch to Front Cam' : 'Switch to Back Cam';
+        } else { isSwitching = false; showAlert('error', d.error || 'Switch failed'); }
+      } catch (e) { isSwitching = false; showAlert('error', e.message); }
+      finally { switchCamBtn.disabled = !isStreaming; }
+    });
+
+    captureBtn.addEventListener('click', async () => {
+      if (!activeBaseUrl) return;
+      captureBtn.disabled = true; captureBtn.textContent = 'Capturing...';
+      try {
+        const r = await fetch(CAPTURE_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+          body: JSON.stringify({ url: activeBaseUrl })
+        });
+        const d = await r.json();
+        if (r.ok && d.ok) {
+          setCaptured(d.data_url, `Captured ${d.width}x${d.height} (${d.size_kb} KB)`);
+          showAlert('success', 'Captured leaf frame! Click Analyze Leaf & View Diagnosis.');
+        } else { showAlert('error', d.error || 'Capture failed'); }
+      } catch (e) { showAlert('error', e.message); }
+      finally { captureBtn.disabled = !isStreaming; captureBtn.textContent = 'Capture Image'; }
+    });
+
+    retakeBtn.addEventListener('click', () => { setCaptured('', ''); clearAlert(); });
+
+    analyzeBtn.addEventListener('click', async () => {
+      if (!capturedDataUrl) return;
+      analyzeBtn.disabled = true; analyzeBtn.textContent = 'Analyzing...';
+      highlightStep('step1', false);
+      const fd = new FormData();
+      fd.append('csrfmiddlewaretoken', csrfToken);
+      fd.append('input_mode', 'direct_photo');
+      fd.append('webcam_image', capturedDataUrl);
+      fd.append('crop_type', document.getElementById('cropTypeInput').value);
+      fd.append('crop_stage', document.getElementById('cropStageInput').value);
+      fd.append('field_area_acres', document.getElementById('areaInput').value || '2.0');
+      const r = await fetch(ANALYZE_URL, { method: 'POST', body: fd });
+      const d = await r.json();
+      if (!r.ok) { showAlert('error', d.error || 'Analysis failed'); analyzeBtn.disabled = false; analyzeBtn.textContent = 'Analyze Leaf & View Diagnosis'; return; }
+      ['step1','step2','step3','step4'].forEach(s => highlightStep(s, true));
+      window.location.href = '/diagnosis/' + d.report_id + '/';
+    });
+  })();
+
+  // --- Laptop Webcam & Quick Upload Fallbacks ---
   async function startWebcam() {
     const v = document.getElementById('webcamVideo');
     v.srcObject = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -175,12 +394,11 @@
   async function captureWebcam() {
     const v = document.getElementById('webcamVideo');
     const c = document.getElementById('webcamCanvas');
-    if (!v.videoWidth) { alert('Click Open Camera first.'); return; }
+    if (!v.videoWidth) { alert('Click Open Laptop Webcam first.'); return; }
     c.width = v.videoWidth; c.height = v.videoHeight;
     c.getContext('2d').drawImage(v, 0, 0);
     const fd = new FormData(document.getElementById('camForm'));
     fd.set('webcam_image', c.toDataURL('image/png'));
-
     highlightStep('step1', false);
     const resp = await fetch('/api/analyze/', { method: 'POST', body: fd });
     const d = await resp.json();

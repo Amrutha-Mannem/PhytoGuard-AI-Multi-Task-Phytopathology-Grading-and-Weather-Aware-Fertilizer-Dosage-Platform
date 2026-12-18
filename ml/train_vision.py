@@ -77,6 +77,8 @@ def train(
     reg_loss = nn.SmoothL1Loss()
 
     history = {"epochs": [], "train_loss": [], "val_loss": [], "train_acc": [], "val_acc": []}
+    best_val_acc = -1.0
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
     for epoch in range(1, epochs + 1):
         model.train()
@@ -111,35 +113,36 @@ def train(
         history["val_loss"].append(v_loss)
         history["train_acc"].append(t_acc)
         history["val_acc"].append(v_acc)
-        print(f"Epoch {epoch}/{epochs} - Train Loss: {t_loss:.4f} | Val Loss: {v_loss:.4f} | Train Acc: {t_acc:.2f}% | Val Acc: {v_acc:.2f}%")
+        print(f"Epoch {epoch}/{epochs} - Train Loss: {t_loss:.4f} | Val Loss: {v_loss:.4f} | Train Acc: {t_acc:.2f}% | Val Acc: {v_acc:.2f}%", flush=True)
 
-    prec, rec, f1, _ = precision_recall_fscore_support(y_true, y_pred, average="macro", zero_division=0)
-    cm = confusion_matrix(y_true, y_pred, labels=list(range(len(dataset.classes)))).tolist()
-    metrics = {
-        "accuracy": round(100.0 * accuracy_score(y_true, y_pred), 2),
-        "precision_macro": round(100.0 * float(prec), 2),
-        "recall_macro": round(100.0 * float(rec), 2),
-        "f1_macro": round(100.0 * float(f1), 2),
-        "val_samples": len(y_true),
-        "train_samples": len(train_idx),
-        "classes": dataset.classes,
-        "confusion_matrix": cm,
-        "history": history,
-    }
+        if v_acc >= best_val_acc:
+            best_val_acc = v_acc
+            prec, rec, f1, _ = precision_recall_fscore_support(y_true, y_pred, average="macro", zero_division=0)
+            cm = confusion_matrix(y_true, y_pred, labels=list(range(len(dataset.classes)))).tolist()
+            metrics = {
+                "accuracy": v_acc,
+                "precision_macro": round(100.0 * float(prec), 2),
+                "recall_macro": round(100.0 * float(rec), 2),
+                "f1_macro": round(100.0 * float(f1), 2),
+                "val_samples": len(y_true),
+                "train_samples": len(train_idx),
+                "classes": dataset.classes,
+                "confusion_matrix": cm,
+                "history": history,
+            }
+            torch.save(
+                {
+                    "state_dict": model.state_dict(),
+                    "classes": dataset.classes,
+                    "version": output_path.stem,
+                },
+                output_path,
+            )
+            output_path.with_suffix(".metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(
-        {
-            "state_dict": model.state_dict(),
-            "classes": dataset.classes,
-            "version": output_path.stem,
-        },
-        output_path,
-    )
-    metrics_path = output_path.with_suffix(".metrics.json")
-    metrics_path.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
-    print(f"Saved multi-task vision checkpoint to {output_path}")
-    print(f"Saved evaluation metrics to {metrics_path}")
+    metrics["history"] = history
+    output_path.with_suffix(".metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    print(f"Saved best multi-task vision checkpoint to {output_path} (Best Val Acc: {best_val_acc:.2f}%)")
     return metrics
 
 

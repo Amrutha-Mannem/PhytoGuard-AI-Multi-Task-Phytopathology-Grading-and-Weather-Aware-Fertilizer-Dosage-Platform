@@ -6,27 +6,58 @@ with Grad-CAM heatmap generation.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import List, Tuple
 
 import numpy as np
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
 from PIL import Image
 
 DEFAULT_CLASSES = [
-    "Rice_Bacterial_Leaf_Blight",
-    "Rice_Brown_Spot",
-    "Rice_Leaf_Smut",
-    "Rice_Blast",
-    "Tomato_Early_Blight",
-    "Tomato_Late_Blight",
-    "Healthy_Leaf",
+    "Apple___Apple_scab",
+    "Apple___Black_rot",
+    "Apple___Cedar_apple_rust",
+    "Apple___healthy",
+    "Background_without_leaves",
+    "Blueberry___healthy",
+    "Cherry___healthy",
+    "Cherry___Powdery_mildew",
+    "Corn___Cercospora_leaf_spot Gray_leaf_spot",
+    "Corn___Common_rust",
+    "Corn___healthy",
+    "Corn___Northern_Leaf_Blight",
+    "Grape___Black_rot",
+    "Grape___Esca_(Black_Measles)",
+    "Grape___healthy",
+    "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)",
+    "Orange___Haunglongbing_(Citrus_greening)",
+    "Peach___Bacterial_spot",
+    "Peach___healthy",
+    "Pepper,_bell___Bacterial_spot",
+    "Pepper,_bell___healthy",
+    "Potato___Early_blight",
+    "Potato___healthy",
+    "Potato___Late_blight",
+    "Raspberry___healthy",
+    "Soybean___healthy",
+    "Squash___Powdery_mildew",
+    "Strawberry___healthy",
+    "Strawberry___Leaf_scorch",
+    "Tomato___Bacterial_spot",
+    "Tomato___Early_blight",
+    "Tomato___healthy",
+    "Tomato___Late_blight",
+    "Tomato___Leaf_Mold",
+    "Tomato___Septoria_leaf_spot",
+    "Tomato___Spider_mites Two-spotted_spider_mite",
+    "Tomato___Target_Spot",
+    "Tomato___Tomato_mosaic_virus",
+    "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
 ]
 
 
 class MultiTaskPhytoNet(nn.Module):
-    """Lightweight multi-task CNN for crop/disease classification and severity (0-100%)."""
+    """Multi-task CNN for 39-class crop/disease classification and severity (0-100%)."""
 
     def __init__(self, num_classes: int = len(DEFAULT_CLASSES)) -> None:
         super().__init__()
@@ -68,10 +99,9 @@ class MultiTaskPhytoNet(nn.Module):
 
 
 def estimate_lesion_ratio(pil_img: Image.Image) -> float:
-    """Estimate leaf lesion ratio (0.0 - 1.0) from HSV/RGB necrotic & chlorotic pixel ratios."""
+    """Estimate leaf lesion ratio (0.0 - 1.0) from RGB necrotic & chlorotic pixel ratios."""
     rgb = np.asarray(pil_img.convert("RGB").resize((128, 128)), dtype=np.float32) / 255.0
     r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
-    # Healthy green dominance vs brownish/yellowish lesion pixels
     healthy_green = (g > r * 1.05) & (g > b * 1.05) & (g > 0.2)
     lesion_mask = ((r > g * 0.95) & (r > 0.22) & (b < 0.45)) | ((r < 0.25) & (g < 0.22) & (b < 0.2))
     leaf_pixels = np.sum(healthy_green | lesion_mask) + 1e-6
@@ -82,8 +112,48 @@ def estimate_lesion_ratio(pil_img: Image.Image) -> float:
 def preprocess_image(pil_img: Image.Image, size: int = 128) -> torch.Tensor:
     img = pil_img.convert("RGB").resize((size, size))
     arr = np.asarray(img, dtype=np.float32) / 255.0
-    tensor = torch.from_numpy(arr).permute(2, 0, 1).unsqueeze(0)
-    return tensor
+    return torch.from_numpy(arr).permute(2, 0, 1).unsqueeze(0)
+
+
+def _compute_gradcam_map(
+    model: MultiTaskPhytoNet,
+    input_tensor: torch.Tensor,
+    target_class_idx: int,
+) -> np.ndarray:
+    """Compute normalized 2D Grad-CAM activation map for target_class_idx."""
+    model.eval()
+    activations: List[torch.Tensor] = []
+    gradients: List[torch.Tensor] = []
+    target_layer = model.features[-1]
+
+    h1 = target_layer.register_forward_hook(lambda _m, _i, out: activations.append(out.detach()))
+    h2 = target_layer.register_full_backward_hook(lambda _m, _gi, go: gradients.append(go[0].detach()))
+
+    try:
+        inp = input_tensor.clone().detach().requires_grad_(True)
+        logits, _ = model(inp)
+        model.zero_grad()
+        logits[0, target_class_idx].backward()
+
+        act = activations[0][0]
+        grad = gradients[0][0]
+        weights = grad.mean(dim=(1, 2), keepdim=True)
+        cam_np = torch.relu((weights * act).sum(dim=0)).cpu().numpy()
+        if cam_np.max() > 0:
+            cam_np = (cam_np - cam_np.min()) / (cam_np.max() - cam_np.min() + 1e-8)
+        return cam_np
+    finally:
+        h1.remove()
+        h2.remove()
+
+
+def _cam_to_rgb(cam_np: np.ndarray, size: Tuple[int, int]) -> np.ndarray:
+    cam_img = Image.fromarray((cam_np * 255).astype(np.uint8)).resize(size, Image.BILINEAR)
+    heat = np.asarray(cam_img, dtype=np.float32) / 255.0
+    r = np.clip(1.5 - np.abs(4.0 * heat - 3.0), 0.0, 1.0)
+    g = np.clip(1.5 - np.abs(4.0 * heat - 2.0), 0.0, 1.0)
+    b = np.clip(1.5 - np.abs(4.0 * heat - 1.0), 0.0, 1.0)
+    return np.stack([r, g, b], axis=-1)
 
 
 def generate_gradcam_overlay(
@@ -93,51 +163,9 @@ def generate_gradcam_overlay(
     target_class_idx: int,
 ) -> Image.Image:
     """Generate Grad-CAM heatmap overlay on the original leaf image."""
-    model.eval()
-    activations: List[torch.Tensor] = []
-    gradients: List[torch.Tensor] = []
-
-    target_layer = model.features[-1]
-
-    def fwd_hook(_module, _inp, out):
-        activations.append(out.detach())
-
-    def bwd_hook(_module, _grad_in, grad_out):
-        gradients.append(grad_out[0].detach())
-
-    h1 = target_layer.register_forward_hook(fwd_hook)
-    h2 = target_layer.register_full_backward_hook(bwd_hook)
-
-    try:
-        inp = input_tensor.clone().detach().requires_grad_(True)
-        logits, _ = model(inp)
-        score = logits[0, target_class_idx]
-        model.zero_grad()
-        score.backward()
-
-        act = activations[0][0]  # (C, H, W)
-        grad = gradients[0][0]   # (C, H, W)
-        weights = grad.mean(dim=(1, 2), keepdim=True)
-        cam = torch.relu((weights * act).sum(dim=0))
-        cam_np = cam.cpu().numpy()
-        if cam_np.max() > 0:
-            cam_np = (cam_np - cam_np.min()) / (cam_np.max() - cam_np.min() + 1e-8)
-    finally:
-        h1.remove()
-        h2.remove()
-
-    # Resize CAM to original image size and apply jet-like colormap
     orig_rgb = original_pil.convert("RGB")
-    w, h = orig_rgb.size
-    cam_img = Image.fromarray((cam_np * 255).astype(np.uint8)).resize((w, h), Image.BILINEAR)
-    heat = np.asarray(cam_img, dtype=np.float32) / 255.0
-
-    # Simple jet-like RGB mapping: blue -> green -> yellow -> red
-    r = np.clip(1.5 - np.abs(4.0 * heat - 3.0), 0.0, 1.0)
-    g = np.clip(1.5 - np.abs(4.0 * heat - 2.0), 0.0, 1.0)
-    b = np.clip(1.5 - np.abs(4.0 * heat - 1.0), 0.0, 1.0)
-    heatmap_rgb = np.stack([r, g, b], axis=-1)
-
+    cam_np = _compute_gradcam_map(model, input_tensor, target_class_idx)
+    heatmap_rgb = _cam_to_rgb(cam_np, orig_rgb.size)
     orig_np = np.asarray(orig_rgb, dtype=np.float32) / 255.0
     blended = np.clip(0.58 * orig_np + 0.42 * heatmap_rgb, 0.0, 1.0)
     return Image.fromarray((blended * 255).astype(np.uint8))
@@ -150,43 +178,13 @@ def generate_gradcam_pair(
     target_class_idx: int,
 ) -> Tuple[Image.Image, Image.Image]:
     """Return (heatmap_only_pil, combined_overlay_pil) for 3-panel Grad-CAM explainability."""
-    overlay = generate_gradcam_overlay(model, input_tensor, original_pil, target_class_idx)
-    # Extract standalone heatmap by blending against neutral dark background
-    model.eval()
-    activations: List[torch.Tensor] = []
-    gradients: List[torch.Tensor] = []
-    target_layer = model.features[-1]
-
-    def fwd_hook(_m, _i, out):
-        activations.append(out.detach())
-
-    def bwd_hook(_m, _gi, go):
-        gradients.append(go[0].detach())
-
-    h1 = target_layer.register_forward_hook(fwd_hook)
-    h2 = target_layer.register_full_backward_hook(bwd_hook)
-    try:
-        inp = input_tensor.clone().detach().requires_grad_(True)
-        logits, _ = model(inp)
-        model.zero_grad()
-        logits[0, target_class_idx].backward()
-        act = activations[0][0]
-        grad = gradients[0][0]
-        weights = grad.mean(dim=(1, 2), keepdim=True)
-        cam = torch.relu((weights * act).sum(dim=0)).cpu().numpy()
-        if cam.max() > 0:
-            cam = (cam - cam.min()) / (cam.max() - cam.min() + 1e-8)
-    finally:
-        h1.remove()
-        h2.remove()
-
-    w, h = original_pil.size
-    heat = np.asarray(Image.fromarray((cam * 255).astype(np.uint8)).resize((w, h), Image.BILINEAR), dtype=np.float32) / 255.0
-    r = np.clip(1.5 - np.abs(4.0 * heat - 3.0), 0.0, 1.0)
-    g = np.clip(1.5 - np.abs(4.0 * heat - 2.0), 0.0, 1.0)
-    b = np.clip(1.5 - np.abs(4.0 * heat - 1.0), 0.0, 1.0)
-    heatmap_pil = Image.fromarray((np.stack([r, g, b], axis=-1) * 255).astype(np.uint8))
-    return heatmap_pil, overlay
+    orig_rgb = original_pil.convert("RGB")
+    cam_np = _compute_gradcam_map(model, input_tensor, target_class_idx)
+    heatmap_rgb = _cam_to_rgb(cam_np, orig_rgb.size)
+    orig_np = np.asarray(orig_rgb, dtype=np.float32) / 255.0
+    heatmap_pil = Image.fromarray((heatmap_rgb * 255).astype(np.uint8))
+    overlay_pil = Image.fromarray((np.clip(0.58 * orig_np + 0.42 * heatmap_rgb, 0.0, 1.0) * 255).astype(np.uint8))
+    return heatmap_pil, overlay_pil
 
 
 def load_or_create_model(model_path: Path | str) -> Tuple[MultiTaskPhytoNet, List[str], str]:
