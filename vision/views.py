@@ -38,51 +38,6 @@ def admin_login_view(request):
     return render(request, "admin_login.html", {"error": error, "next": next_url})
 
 
-def user_login_view(request):
-    if request.user.is_authenticated:
-        return redirect("ml_admin_dashboard" if request.user.is_staff else "home")
-    error = ""
-    if request.method == "POST":
-        username = request.POST.get("username", "").strip()
-        password = request.POST.get("password", "")
-        user = authenticate(request, username=username, password=password)
-        if user is None:
-            error = "Invalid username or password."
-        else:
-            login(request, user)
-            return redirect("ml_admin_dashboard" if user.is_staff else "home")
-    return render(request, "user_login.html", {"error": error})
-
-
-def user_register_view(request):
-    User = get_user_model()
-    error = ""
-    if request.method == "POST":
-        full_name = request.POST.get("full_name", "").strip()
-        username = request.POST.get("username", "").strip()
-        email = request.POST.get("email", "").strip()
-        password = request.POST.get("password", "")
-        confirm = request.POST.get("confirm_password", "")
-        if not username or not password:
-            error = "Username and password are required."
-        elif password != confirm:
-            error = "Passwords do not match."
-        elif User.objects.filter(username=username).exists():
-            error = "Username already exists."
-        else:
-            parts = full_name.split(None, 1)
-            user = User.objects.create_user(
-                username=username,
-                email=email,
-                password=password,
-                first_name=parts[0] if parts else "",
-                last_name=parts[1] if len(parts) > 1 else "",
-            )
-            login(request, user)
-            return redirect("home")
-    return render(request, "register.html", {"error": error})
-
-
 def logout_view(request):
     logout(request)
     return redirect("home")

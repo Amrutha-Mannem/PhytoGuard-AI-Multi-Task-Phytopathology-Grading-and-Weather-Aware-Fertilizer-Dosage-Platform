@@ -8,16 +8,12 @@ from vision.views import (
     admin_login_view,
     logout_view,
     ml_admin_dashboard,
-    user_login_view,
-    user_register_view,
 )
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("ml-admin/", ml_admin_dashboard, name="ml_admin_dashboard"),
     path("ml-admin/login/", admin_login_view, name="admin_login"),
-    path("login/", user_login_view, name="user_login"),
-    path("register/", user_register_view, name="user_register"),
     path("logout/", logout_view, name="logout"),
     path("", views.home, name="home"),
     path("scan/direct/", views.scan_direct, name="scan_direct"),
