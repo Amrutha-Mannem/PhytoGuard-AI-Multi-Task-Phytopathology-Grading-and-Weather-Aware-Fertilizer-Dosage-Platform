@@ -1,0 +1,402 @@
+{% extends "base.html" %}
+{% block title %}Mobile Camera (IP Webcam) — PhytoGuard AI{% endblock %}
+
+{% block content %}
+<style>
+  .mc-wrap { max-width: 1140px; margin: 12px auto 36px; }
+  .mc-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; color: #fff; }
+  .mc-header h1 { margin: 0; font-size: 1.6rem; color: #fff; }
+  .mc-header p { margin: 4px 0 0; color: #cbd5e1; font-size: 0.94rem; }
+  .mc-status-badge { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; font-weight: 700; font-size: 0.85rem; background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+  .mc-dot { width: 10px; height: 10px; border-radius: 50%; background: #9ca3af; }
+  .mc-status-badge.connected { background: #dcfce7; color: #166534; border-color: #86efac; }
+  .mc-status-badge.connected .mc-dot { background: #16a34a; }
+  .mc-status-badge.connecting { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+  .mc-status-badge.connecting .mc-dot { background: #f59e0b; }
+  .mc-status-badge.error { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+  .mc-status-badge.error .mc-dot { background: #ef4444; }
+  .mc-card { background: #ffffff; border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 6px 24px rgba(0,0,0,0.12); margin-bottom: 18px; }
+  .mc-url-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .mc-input { flex: 1; min-width: 240px; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 0.94rem; }
+  .mc-btn { padding: 10px 18px; border-radius: 999px; border: 1px solid transparent; font-weight: 600; font-size: 0.88rem; cursor: pointer; transition: 0.15s ease; }
+  .mc-btn:disabled { opacity: 0.48; cursor: not-allowed; }
+  .mc-btn-primary { background: #0f172a; color: #fff; }
+  .mc-btn-teal { background: #15803d; color: #fff; }
+  .mc-btn-outline { background: #fff; border-color: #86efac; color: #166534; }
+  .mc-btn-danger { background: #fff; border-color: #fca5a5; color: #991b1b; }
+  .mc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+  .mc-stage { position: relative; background: #0f172a; border-radius: 12px; min-height: 290px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .mc-stage img { width: 100%; height: auto; max-height: 440px; object-fit: contain; display: none; }
+  .mc-placeholder { color: #cbd5e1; text-align: center; padding: 24px; font-size: 0.92rem; }
+  .mc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .mc-alert { margin-top: 12px; padding: 10px 14px; border-radius: 10px; font-size: 0.9rem; display: none; }
+  .mc-alert.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+  .mc-alert.success { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .mc-meta { margin-top: 8px; font-size: 0.85rem; color: var(--muted); }
+  .mc-steps { margin: 0; padding-left: 18px; color: var(--muted); font-size: 0.9rem; line-height: 1.65; }
+</style>
+
+<div class="mc-wrap">
+  <div class="mc-header">
+    <div>
+      <h1>Mobile Phone Camera (IP Webcam)</h1>
+      <p>Use your Android phone camera wirelessly over Wi-Fi for live Leaf Pathology &amp; Grad-CAM analysis.</p>
+    </div>
+    <div id="statusBadge" class="mc-status-badge">
+      <span class="mc-dot"></span>
+      <span id="statusText">Disconnected</span>
+    </div>
+  </div>
+
+  <!-- Connection Card -->
+  <div class="mc-card">
+    <div class="mc-url-row">
+      <input
+        id="ipUrlInput"
+        class="mc-input"
+        type="text"
+        value="{{ saved_ip_webcam_url }}"
+        placeholder="Enter IP Webcam URL (e.g. http://10.184.51.238:8080)"
+      />
+      <button id="startBtn" type="button" class="mc-btn mc-btn-primary">Start Camera</button>
+      <button id="stopBtn" type="button" class="mc-btn mc-btn-danger" disabled>Stop Camera</button>
+    </div>
+    <div id="alertBox" class="mc-alert"></div>
+    <div class="mc-meta">
+      Both your Android phone and laptop must be connected to the <strong>same Wi-Fi network</strong>.
+      Open <strong>IP Webcam</strong> on your phone &rarr; scroll down &rarr; tap <strong>Start server</strong> &rarr; enter the displayed IPv4 URL above.
+    </div>
+  </div>
+
+  <!-- Live Stream + Preview Grid -->
+  <div class="mc-grid">
+    <!-- 1. Live Mobile Camera Feed -->
+    <div class="mc-card">
+      <h3 style="margin-top:0; color:#0f172a;">1. Live Mobile Camera Feed</h3>
+      <div class="mc-stage">
+        <div id="livePlaceholder" class="mc-placeholder">
+          Camera is stopped.<br>Enter your phone's IP Webcam URL and click <strong>Start Camera</strong>.
+        </div>
+        <img id="liveStreamImg" alt="Live Mobile Camera Feed" />
+      </div>
+      <div class="mc-actions">
+        <button id="captureBtn" type="button" class="mc-btn mc-btn-teal" disabled>Capture Image</button>
+        <button id="switchCamBtn" type="button" class="mc-btn mc-btn-outline" disabled>Switch to Front Cam</button>
+      </div>
+      <div id="streamMeta" class="mc-meta"></div>
+    </div>
+
+    <!-- 2. Captured Preview & Send -->
+    <div class="mc-card">
+      <h3 style="margin-top:0; color:#0f172a;">2. Captured Preview &amp; Analyze</h3>
+      <div class="mc-stage">
+        <div id="previewPlaceholder" class="mc-placeholder">
+          No image captured yet.<br>Click <strong>Capture Image</strong> to take a full-resolution leaf photo.
+        </div>
+        <img id="previewImg" alt="Captured Leaf Photo" />
+      </div>
+      <div id="captureMeta" class="mc-meta"></div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:12px;">
+        <div>
+          <label style="margin-top:0;">Crop Type</label>
+          <select id="cropTypeInput">
+            <option value="Tomato">Tomato</option>
+            <option value="Rice">Rice (Paddy)</option>
+            <option value="Potato">Potato</option>
+            <option value="Apple">Apple</option>
+            <option value="Grape">Grape</option>
+            <option value="Corn">Corn</option>
+            <option value="Pepper">Pepper</option>
+            <option value="Chilli">Chilli</option>
+            <option value="Cotton">Cotton</option>
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0;">Crop Stage</label>
+          <select id="cropStageInput">
+            <option value="Vegetative">Vegetative</option>
+            <option value="Seedling">Seedling</option>
+            <option value="Tillering">Tillering</option>
+            <option value="Flowering">Flowering</option>
+            <option value="Maturity">Maturity</option>
+          </select>
+        </div>
+        <div>
+          <label style="margin-top:0;">Field Area (Acres)</label>
+          <input id="areaInput" type="number" step="0.1" value="2.0" />
+        </div>
+      </div>
+
+      <div style="margin-top:8px;">
+        <label style="margin-top:0;">Field / Plot Note (optional)</label>
+        <input id="plotNoteInput" type="text" placeholder="e.g. North Plot B2 - Chirala" />
+      </div>
+
+      <div class="mc-actions">
+        <button id="retakeBtn" type="button" class="mc-btn mc-btn-outline" disabled>Retake</button>
+        <button id="analyzeBtn" type="button" class="mc-btn mc-btn-teal" disabled>Analyze Leaf &amp; View Diagnosis</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Setup Guide -->
+  <div class="mc-card">
+    <h3 style="margin-top:0; color:#0f172a;">Quick Tips for Clear Leaf Pathology Analysis</h3>
+    <ul class="mc-steps">
+      <li>Hold your phone <strong>15–25 cm</strong> from the leaf in even daylight (avoid harsh glare or blurry motion).</li>
+      <li>Keep the infected leaf centered against a clean background so HSV segmentation isolates the leaf accurately.</li>
+      <li>If the feed freezes or fails to connect, verify both devices share the same Wi-Fi network.</li>
+    </ul>
+  </div>
+</div>
+
+{% csrf_token %}
+
+<script>
+(function () {
+  const CHECK_URL = "{% url 'ip_webcam_check' %}";
+  const STREAM_URL = "{% url 'ip_webcam_stream' %}";
+  const CAPTURE_URL = "{% url 'ip_webcam_snapshot' %}";
+  const SWITCH_URL = "{% url 'ip_webcam_switch' %}";
+  const ANALYZE_URL = "{% url 'api_analyze' %}";
+
+  const csrfToken = document.querySelector("input[name='csrfmiddlewaretoken']").value;
+  const ipUrlInput = document.getElementById("ipUrlInput");
+  const statusBadge = document.getElementById("statusBadge");
+  const statusText = document.getElementById("statusText");
+  const alertBox = document.getElementById("alertBox");
+
+  const startBtn = document.getElementById("startBtn");
+  const stopBtn = document.getElementById("stopBtn");
+  const captureBtn = document.getElementById("captureBtn");
+  const switchCamBtn = document.getElementById("switchCamBtn");
+  const retakeBtn = document.getElementById("retakeBtn");
+  const analyzeBtn = document.getElementById("analyzeBtn");
+
+  const liveStreamImg = document.getElementById("liveStreamImg");
+  const livePlaceholder = document.getElementById("livePlaceholder");
+  const previewImg = document.getElementById("previewImg");
+  const previewPlaceholder = document.getElementById("previewPlaceholder");
+  const streamMeta = document.getElementById("streamMeta");
+  const captureMeta = document.getElementById("captureMeta");
+
+  let activeBaseUrl = "";
+  let capturedDataUrl = "";
+  let isStreaming = false;
+  let isSwitching = false;
+  let currentFacing = "back";
+
+  function setStatus(state, text) {
+    statusBadge.className = "mc-status-badge" + (state ? " " + state : "");
+    statusText.textContent = text;
+  }
+
+  function showAlert(kind, msg) {
+    alertBox.className = "mc-alert " + kind;
+    alertBox.textContent = msg;
+  }
+
+  function clearAlert() {
+    alertBox.className = "mc-alert";
+    alertBox.textContent = "";
+  }
+
+  function setCaptured(dataUrl, metaText) {
+    capturedDataUrl = dataUrl || "";
+    if (capturedDataUrl) {
+      previewImg.src = capturedDataUrl;
+      previewImg.style.display = "block";
+      previewPlaceholder.style.display = "none";
+      captureMeta.textContent = metaText || "";
+      retakeBtn.disabled = false;
+      analyzeBtn.disabled = false;
+    } else {
+      previewImg.src = "";
+      previewImg.style.display = "none";
+      previewPlaceholder.style.display = "block";
+      captureMeta.textContent = "";
+      retakeBtn.disabled = true;
+      analyzeBtn.disabled = true;
+    }
+  }
+
+  function stopCamera(message) {
+    isStreaming = false;
+    isSwitching = false;
+    liveStreamImg.onload = null;
+    liveStreamImg.onerror = null;
+    liveStreamImg.src = "";
+    liveStreamImg.style.display = "none";
+    livePlaceholder.style.display = "block";
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    captureBtn.disabled = true;
+    switchCamBtn.disabled = true;
+    streamMeta.textContent = "";
+    setStatus("", "Disconnected");
+    if (message) showAlert("error", message);
+  }
+
+  startBtn.addEventListener("click", async function () {
+    const rawUrl = ipUrlInput.value.trim();
+    if (!rawUrl) {
+      showAlert("error", "Please enter your Android phone's IP Webcam URL first.");
+      return;
+    }
+    clearAlert();
+    setStatus("connecting", "Connecting...");
+    startBtn.disabled = true;
+
+    try {
+      const resp = await fetch(CHECK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({ url: rawUrl }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        setStatus("error", "Connection Failed");
+        startBtn.disabled = false;
+        showAlert("error", data.error || "Could not connect to IP Webcam.");
+        return;
+      }
+
+      activeBaseUrl = data.base_url;
+      ipUrlInput.value = activeBaseUrl;
+      isStreaming = true;
+
+      liveStreamImg.onerror = function () {
+        if (isStreaming && !isSwitching) {
+          stopCamera("Live stream disconnected. Verify IP Webcam is still running on your phone.");
+          setStatus("error", "Disconnected");
+        }
+      };
+
+      liveStreamImg.src = STREAM_URL + "?url=" + encodeURIComponent(activeBaseUrl) + "&t=" + Date.now();
+      liveStreamImg.style.display = "block";
+      livePlaceholder.style.display = "none";
+      stopBtn.disabled = false;
+      captureBtn.disabled = false;
+      switchCamBtn.disabled = false;
+      streamMeta.textContent = "Connected to " + activeBaseUrl + " (" + data.width + "x" + data.height + ")";
+      setStatus("connected", "Connected — Live");
+      showAlert("success", "Connected to Android IP Webcam successfully.");
+    } catch (err) {
+      setStatus("error", "Connection Error");
+      startBtn.disabled = false;
+      showAlert("error", "Network error while checking phone camera: " + err.message);
+    }
+  });
+
+  stopBtn.addEventListener("click", function () {
+    clearAlert();
+    stopCamera("");
+  });
+
+  switchCamBtn.addEventListener("click", async function () {
+    if (!activeBaseUrl) return;
+    const nextFacing = currentFacing === "back" ? "front" : "back";
+    isSwitching = true;
+    switchCamBtn.disabled = true;
+    switchCamBtn.textContent = "Switching...";
+    clearAlert();
+
+    try {
+      const resp = await fetch(SWITCH_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({ url: activeBaseUrl, facing: nextFacing }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        isSwitching = false;
+        showAlert("error", data.error || "Could not switch phone camera.");
+      } else {
+        currentFacing = data.facing;
+        setTimeout(function () {
+          if (isStreaming) {
+            liveStreamImg.src = STREAM_URL + "?url=" + encodeURIComponent(activeBaseUrl) + "&t=" + Date.now();
+          }
+          isSwitching = false;
+        }, 700);
+        showAlert("success", "Switched phone camera to " + currentFacing.toUpperCase() + " camera.");
+      }
+    } catch (err) {
+      isSwitching = false;
+      showAlert("error", "Camera switch failed: " + err.message);
+    } finally {
+      switchCamBtn.disabled = !isStreaming;
+      switchCamBtn.textContent = currentFacing === "back" ? "Switch to Front Cam" : "Switch to Back Cam";
+    }
+  });
+
+  captureBtn.addEventListener("click", async function () {
+    if (!activeBaseUrl) return;
+    clearAlert();
+    captureBtn.disabled = true;
+    captureBtn.textContent = "Capturing...";
+
+    try {
+      const resp = await fetch(CAPTURE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+        body: JSON.stringify({ url: activeBaseUrl }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        showAlert("error", data.error || "Failed to capture image from phone camera.");
+      } else {
+        setCaptured(
+          data.data_url,
+          "Captured full-resolution frame: " + data.width + "x" + data.height + " (" + data.size_kb + " KB)"
+        );
+        showAlert("success", "Photo captured! Review the preview or click Retake.");
+      }
+    } catch (err) {
+      showAlert("error", "Capture failed: " + err.message);
+    } finally {
+      captureBtn.disabled = !isStreaming;
+      captureBtn.textContent = "Capture Image";
+    }
+  });
+
+  retakeBtn.addEventListener("click", function () {
+    setCaptured("", "");
+    clearAlert();
+  });
+
+  analyzeBtn.addEventListener("click", async function () {
+    if (!capturedDataUrl) return;
+    clearAlert();
+    analyzeBtn.disabled = true;
+    analyzeBtn.textContent = "Analyzing...";
+
+    try {
+      const fd = new FormData();
+      fd.append("csrfmiddlewaretoken", csrfToken);
+      fd.append("input_mode", "direct_photo");
+      fd.append("webcam_image", capturedDataUrl);
+      fd.append("crop_type", document.getElementById("cropTypeInput").value);
+      fd.append("crop_stage", document.getElementById("cropStageInput").value);
+      fd.append("field_area_acres", document.getElementById("areaInput").value || "2.0");
+      fd.append("plot_note", document.getElementById("plotNoteInput").value.trim());
+
+      const resp = await fetch(ANALYZE_URL, { method: "POST", body: fd });
+      const d = await resp.json();
+      if (!resp.ok) {
+        showAlert("error", d.error || "Analysis failed.");
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = "Analyze Leaf & View Diagnosis";
+        return;
+      }
+      window.location.href = "/diagnosis/" + d.report_id + "/";
+    } catch (err) {
+      showAlert("error", "Analysis request failed: " + err.message);
+      analyzeBtn.disabled = false;
+      analyzeBtn.textContent = "Analyze Leaf & View Diagnosis";
+    }
+  });
+})();
+</script>
+{% endblock %}

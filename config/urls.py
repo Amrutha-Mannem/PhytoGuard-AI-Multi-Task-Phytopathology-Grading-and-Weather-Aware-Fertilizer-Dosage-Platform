@@ -12,15 +12,21 @@ from vision.views import (
     ip_webcam_switch,
     logout_view,
     ml_admin_dashboard,
+    mobile_camera_view,
+    user_login_view,
+    user_register_view,
 )
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("ml-admin/", ml_admin_dashboard, name="ml_admin_dashboard"),
     path("ml-admin/login/", admin_login_view, name="admin_login"),
+    path("login/", user_login_view, name="user_login"),
+    path("register/", user_register_view, name="user_register"),
     path("logout/", logout_view, name="logout"),
     path("", views.home, name="home"),
     path("scan/direct/", views.scan_direct, name="scan_direct"),
+    path("mobile-camera/", mobile_camera_view, name="mobile_camera"),
     path("map/", views.farm_map, name="farm_map"),
     path("diagnosis/", views.diagnosis_latest, name="diagnosis_latest"),
     path("diagnosis/<int:pk>/", views.diagnosis_detail, name="diagnosis_detail"),

@@ -12,6 +12,7 @@ from io import BytesIO
 from pathlib import Path
 
 from django.conf import settings
+from django.contrib.auth.decorators import login_required
 from django.core.files.base import ContentFile
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
@@ -80,6 +81,7 @@ def _compute_outbreak_risk(weather: dict, latest_report) -> tuple[float, str]:
     return score, level
 
 
+@login_required(login_url="/login/")
 def home(request):
     seed_default_contacts()
     _ensure_sample_images()
@@ -114,15 +116,18 @@ def home(request):
     )
 
 
+@login_required(login_url="/login/")
 def scan_direct(request):
     _ensure_sample_images()
     return render(request, "scan_direct.html", {"active_page": "scan_direct"})
 
 
+@login_required(login_url="/login/")
 def farm_map(request):
     return render(request, "farm_map.html", {"active_page": "map"})
 
 
+@login_required(login_url="/login/")
 def diagnosis_latest(request):
     seed_default_contacts()
     report = AnalysisReport.objects.select_related(
@@ -147,6 +152,7 @@ def diagnosis_latest(request):
     )
 
 
+@login_required(login_url="/login/")
 def diagnosis_detail(request, pk: int):
     seed_default_contacts()
     report = get_object_or_404(
@@ -172,11 +178,13 @@ def diagnosis_detail(request, pk: int):
     )
 
 
+@login_required(login_url="/login/")
 def compare_scans(request):
     reports = AnalysisReport.objects.select_related("capture", "prediction")[:20]
     return render(request, "compare_scans.html", {"active_page": "compare", "reports": reports})
 
 
+@login_required(login_url="/login/")
 def history_list(request):
     reports = AnalysisReport.objects.select_related(
         "capture", "prediction", "dosage", "escalation_log"
@@ -184,11 +192,13 @@ def history_list(request):
     return render(request, "history.html", {"active_page": "history", "reports": reports})
 
 
+@login_required(login_url="/login/")
 def alerts_list(request):
     alerts = AlertNotification.objects.all()[:50]
     return render(request, "alerts.html", {"active_page": "alerts", "alerts": alerts})
 
 
+@login_required(login_url="/login/")
 def profile_view(request):
     profile = FarmerProfile.objects.first() or FarmerProfile.objects.create()
     saved = False
@@ -202,6 +212,7 @@ def profile_view(request):
     return render(request, "profile.html", {"active_page": "profile", "profile": profile, "saved": saved})
 
 
+@login_required(login_url="/login/")
 @require_POST
 def api_analyze(request):
     """Unified endpoint for Phone/Direct Photo, Webcam, and Sample leaf analysis."""

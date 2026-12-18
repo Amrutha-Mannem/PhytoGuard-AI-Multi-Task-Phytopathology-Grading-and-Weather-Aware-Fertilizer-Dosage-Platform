@@ -1,9 +1,10 @@
 import json
 from pathlib import Path
 
+from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth.decorators import user_passes_test
 from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.http import JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -51,9 +52,57 @@ def admin_login_view(request):
     return render(request, "admin_login.html", {"error": error, "next": next_url})
 
 
+def user_login_view(request):
+    if request.user.is_authenticated:
+        return redirect("ml_admin_dashboard" if request.user.is_staff else "home")
+    error = ""
+    next_url = request.GET.get("next") or request.POST.get("next") or ""
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
+        user = authenticate(request, username=username, password=password)
+        if user is None:
+            error = "Invalid username or password."
+        else:
+            login(request, user)
+            if next_url:
+                return redirect(next_url)
+            return redirect("ml_admin_dashboard" if user.is_staff else "home")
+    return render(request, "user_login.html", {"error": error, "next": next_url})
+
+
+def user_register_view(request):
+    User = get_user_model()
+    error = ""
+    if request.method == "POST":
+        full_name = request.POST.get("full_name", "").strip()
+        username = request.POST.get("username", "").strip()
+        email = request.POST.get("email", "").strip()
+        password = request.POST.get("password", "")
+        confirm = request.POST.get("confirm_password", "")
+        if not username or not password:
+            error = "Username and password are required."
+        elif password != confirm:
+            error = "Passwords do not match."
+        elif User.objects.filter(username=username).exists():
+            error = "Username already exists."
+        else:
+            parts = full_name.split(None, 1)
+            user = User.objects.create_user(
+                username=username,
+                email=email,
+                password=password,
+                first_name=parts[0] if parts else "",
+                last_name=parts[1] if len(parts) > 1 else "",
+            )
+            login(request, user)
+            return redirect("home")
+    return render(request, "register.html", {"error": error})
+
+
 def logout_view(request):
     logout(request)
-    return redirect("home")
+    return redirect("user_login")
 
 
 @user_passes_test(_is_admin_user, login_url="/ml-admin/login/")
@@ -168,10 +217,32 @@ def ml_admin_dashboard(request):
     )
 
 
+def _req_param(request, key: str, default: str = "") -> str:
+    if request.content_type and "application/json" in request.content_type:
+        try:
+            body = json.loads(request.body.decode("utf-8") or "{}")
+            return str(body.get(key, default) or default)
+        except Exception:
+            return default
+    return str(request.POST.get(key, default) or default)
+
+
+@login_required(login_url="/login/")
+def mobile_camera_view(request):
+    return render(
+        request,
+        "mobile_camera.html",
+        {
+            "active_page": "mobile_camera",
+            "saved_ip_webcam_url": settings.IP_WEBCAM_URL,
+        },
+    )
+
+
 @csrf_exempt
 @require_POST
 def ip_webcam_check(request):
-    url = request.POST.get("url", "")
+    url = _req_param(request, "url", "")
     result = check_ip_webcam_connection(url)
     return JsonResponse(result, status=200 if result.get("ok") else 400)
 
@@ -191,7 +262,7 @@ def ip_webcam_stream(request):
 @csrf_exempt
 @require_POST
 def ip_webcam_snapshot(request):
-    url = request.POST.get("url", "")
+    url = _req_param(request, "url", "")
     data, status_code = capture_ip_webcam_snapshot(url)
     return JsonResponse(data, status=status_code)
 
@@ -199,7 +270,7 @@ def ip_webcam_snapshot(request):
 @csrf_exempt
 @require_POST
 def ip_webcam_switch(request):
-    url = request.POST.get("url", "")
-    facing = request.POST.get("facing", "front")
+    url = _req_param(request, "url", "")
+    facing = _req_param(request, "facing", "front")
     data, status_code = switch_ip_webcam_camera(url, facing=facing)
     return JsonResponse(data, status=status_code)

@@ -86,17 +86,9 @@
       <video id="webcamVideo" autoplay playsinline style="display:none; width:100%; margin-top:0.75rem; border-radius:8px; border:1px solid var(--border);"></video>
       <canvas id="webcamCanvas" style="display:none;"></canvas>
 
-      <!-- Android IP Webcam (Wi-Fi Live Stream) -->
-      <div style="margin-top:1rem; padding-top:0.85rem; border-top:1px solid var(--border);">
-        <label style="margin-top:0;">Phone IP Webcam URL (Android Wi-Fi App)</label>
-        <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
-          <input type="text" id="ipCamUrl" value="{{ ip_webcam_url }}" placeholder="http://10.184.51.238:8080" style="flex:1; min-width:180px;" />
-          <button type="button" class="btn btn-accent" onclick="connectIpWebcam()">Connect</button>
-          <button type="button" class="btn btn-dark" onclick="switchIpWebcam()">Flip Cam</button>
-          <button type="button" class="btn btn-primary" onclick="captureIpWebcam()">Snap &amp; Analyze</button>
-        </div>
-        <p id="ipCamStatus" style="font-size:0.8rem; color:var(--muted); margin:0.35rem 0 0;"></p>
-        <img id="ipCamStream" style="display:none; width:100%; max-height:240px; object-fit:contain; margin-top:0.6rem; border-radius:8px; border:1px solid var(--border); background:#0f172a;" alt="IP Webcam Stream" />
+      <div style="margin-top:0.85rem; padding-top:0.75rem; border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+        <span style="font-size:0.85rem; color:var(--muted);">Need wireless phone streaming over Wi-Fi?</span>
+        <a href="{% url 'mobile_camera' %}" class="btn btn-accent">Open Mobile Camera (IP Webcam) &rarr;</a>
       </div>
     </form>
   </div>
@@ -208,67 +200,6 @@
     if (!input.files || !input.files[0]) return;
     const fd = new FormData(document.getElementById('camForm'));
     fd.set('image', input.files[0]);
-    highlightStep('step1', false);
-    const resp = await fetch('/api/analyze/', { method: 'POST', body: fd });
-    const d = await resp.json();
-    if (!resp.ok) { alert(d.error || 'Analysis failed'); return; }
-    ['step1','step2','step3','step4'].forEach(s => highlightStep(s, true));
-    document.getElementById('camResult').innerHTML = `
-      <p><strong>${d.predicted_class}</strong> (${d.confidence}%) <span class="badge badge-${d.severity_grade}">${d.severity_grade} (${d.severity_score}%)</span></p>
-      <a href="/diagnosis/${d.report_id}/" class="btn btn-primary">View 3-Panel Grad-CAM &amp; Buy Links</a>
-    `;
-  }
-
-  let ipCamFacing = 'back';
-  async function connectIpWebcam() {
-    const url = document.getElementById('ipCamUrl').value.trim();
-    const st = document.getElementById('ipCamStatus');
-    st.textContent = 'Connecting to IP Webcam...';
-    const fd = new FormData();
-    fd.append('url', url);
-    const resp = await fetch('/api/ip-webcam/check/', { method: 'POST', body: fd });
-    const d = await resp.json();
-    if (!resp.ok || !d.ok) {
-      st.style.color = 'var(--danger)';
-      st.textContent = d.error || 'Connection failed.';
-      return;
-    }
-    st.style.color = 'var(--primary)';
-    st.textContent = `Connected (${d.width}x${d.height})`;
-    const img = document.getElementById('ipCamStream');
-    img.src = `/api/ip-webcam/stream/?url=${encodeURIComponent(d.base_url)}&t=${Date.now()}`;
-    img.style.display = 'block';
-  }
-
-  async function switchIpWebcam() {
-    const url = document.getElementById('ipCamUrl').value.trim();
-    ipCamFacing = ipCamFacing === 'back' ? 'front' : 'back';
-    const fd = new FormData();
-    fd.append('url', url);
-    fd.append('facing', ipCamFacing);
-    const resp = await fetch('/api/ip-webcam/switch/', { method: 'POST', body: fd });
-    const d = await resp.json();
-    const st = document.getElementById('ipCamStatus');
-    st.textContent = d.ok ? `Switched to ${d.facing} camera` : (d.error || 'Switch failed');
-  }
-
-  async function captureIpWebcam() {
-    const url = document.getElementById('ipCamUrl').value.trim();
-    const st = document.getElementById('ipCamStatus');
-    st.textContent = 'Capturing snapshot...';
-    const fdSnap = new FormData();
-    fdSnap.append('url', url);
-    const snapResp = await fetch('/api/ip-webcam/snapshot/', { method: 'POST', body: fdSnap });
-    const snap = await snapResp.json();
-    if (!snapResp.ok || !snap.ok) {
-      st.style.color = 'var(--danger)';
-      st.textContent = snap.error || 'Snapshot failed.';
-      return;
-    }
-    st.style.color = 'var(--primary)';
-    st.textContent = `Captured ${snap.width}x${snap.height} (${snap.size_kb} KB) — analyzing...`;
-    const fd = new FormData(document.getElementById('camForm'));
-    fd.set('webcam_image', snap.data_url);
     highlightStep('step1', false);
     const resp = await fetch('/api/analyze/', { method: 'POST', body: fd });
     const d = await resp.json();

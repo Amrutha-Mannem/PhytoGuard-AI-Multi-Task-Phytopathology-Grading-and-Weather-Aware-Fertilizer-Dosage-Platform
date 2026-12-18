@@ -8,19 +8,35 @@ from records.models import AnalysisReport
 
 
 class PlatformIntegrationTests(TestCase):
-    def test_dashboard_loads_and_seeds_contacts(self):
-        for route in ("home", "scan_direct", "farm_map", "diagnosis_latest", "history_list"):
+    def _login_user(self):
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        u, _ = User.objects.get_or_create(username="tester")
+        u.set_password("pass123")
+        u.save()
+        self.client.force_login(u)
+        return u
+
+    def test_login_first_and_dashboard_loads(self):
+        anon = self.client.get(reverse("home"))
+        self.assertEqual(anon.status_code, 302)
+        self.assertIn("/login/", anon["Location"])
+
+        self._login_user()
+        for route in ("home", "scan_direct", "mobile_camera", "farm_map", "diagnosis_latest", "history_list"):
             resp = self.client.get(reverse(route))
             self.assertEqual(resp.status_code, 200)
         self.assertTrue(ExpertContact.objects.filter(phone_primary="8886612939").exists())
         self.assertTrue(ExpertContact.objects.filter(phone_primary="0863-221 6461").exists())
 
     def test_assistant_endpoint(self):
+        self._login_user()
         resp = self.client.post(reverse("api_assistant"), {"query": "Chirala expert contacts"})
         self.assertEqual(resp.status_code, 200)
         self.assertIn("8886612939", resp.json()["reply"])
 
     def test_analyze_sample_and_exports(self):
+        self._login_user()
         resp = self.client.post(
             reverse("api_analyze"),
             {
@@ -121,7 +137,11 @@ class PlatformIntegrationTests(TestCase):
         mock_cm.__enter__.return_value.read.return_value = jpg_bytes
 
         with patch("vision.ip_webcam.urllib.request.urlopen", return_value=mock_cm):
-            chk = self.client.post(reverse("ip_webcam_check"), {"url": "http://10.184.51.238:8080"})
+            chk = self.client.post(
+                reverse("ip_webcam_check"),
+                data=json.dumps({"url": "http://10.184.51.238:8080"}),
+                content_type="application/json",
+            )
             self.assertEqual(chk.status_code, 200)
             self.assertTrue(chk.json()["ok"])
 
