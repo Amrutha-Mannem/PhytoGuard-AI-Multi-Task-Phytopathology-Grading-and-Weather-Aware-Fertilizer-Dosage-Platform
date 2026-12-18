@@ -1,8 +1,12 @@
+import json
+from pathlib import Path
+
 from django.contrib import messages
-from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.decorators import user_passes_test
+from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.http import JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
@@ -96,6 +100,14 @@ def ml_admin_dashboard(request):
             elif action == "activate_model":
                 mv = activate_model_version(int(request.POST.get("version_id")))
                 messages.success(request, f"Activated model version {mv.version_tag}.")
+            elif action == "clear_stale":
+                stale = TrainingSession.objects.filter(status__in=["pending", "running"])
+                cnt = stale.update(
+                    status="failed",
+                    error_message="Interrupted / stopped manually.",
+                    completed_at=timezone.now(),
+                )
+                messages.success(request, f"Marked {cnt} stale training run(s) as stopped.")
             elif action == "toggle_user":
                 u = get_object_or_404(User, pk=request.POST.get("user_id"))
                 if not u.is_superuser and u.id != request.user.id:
@@ -112,6 +124,27 @@ def ml_admin_dashboard(request):
             messages.error(request, f"Error: {exc}")
         return redirect("ml_admin_dashboard")
 
+    # Load visual metrics from active model or its metrics.json sidecar
+    eval_metrics = {}
+    if active_model:
+        eval_metrics = dict(active_model.metrics or {})
+        m_file = Path(active_model.artifact_path).with_suffix(".metrics.json")
+        if m_file.exists():
+            try:
+                eval_metrics.update(json.loads(m_file.read_text(encoding="utf-8")))
+            except Exception:
+                pass
+
+    primary_ds = datasets.first()
+    class_dist = (primary_ds.class_distribution or {}) if primary_ds else {}
+    chart_payload = {
+        "history": eval_metrics.get("history", {}),
+        "classes": list(class_dist.keys()),
+        "counts": list(class_dist.values()),
+        "cm_classes": eval_metrics.get("classes", []),
+        "confusion_matrix": eval_metrics.get("confusion_matrix", []),
+    }
+
     return render(
         request,
         "ml_admin.html",
@@ -124,6 +157,8 @@ def ml_admin_dashboard(request):
             "total_images": total_images,
             "total_sessions": TrainingSession.objects.count(),
             "active_model": active_model,
+            "eval_metrics": eval_metrics,
+            "chart_payload_json": json.dumps(chart_payload),
             "has_running": has_running,
             "datasets": datasets,
             "models": models,

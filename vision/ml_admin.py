@@ -112,12 +112,17 @@ def _run_training_worker(session_id: int) -> None:
             str(session.batch_size),
             "--lr",
             str(session.learning_rate),
+            "--optimizer",
+            session.optimizer_name,
             "--output",
             str(artifact_path),
         ]
         res = subprocess.run(cmd, cwd=str(settings.BASE_DIR), capture_output=True, text=True)
         if res.returncode != 0:
             raise RuntimeError(res.stderr or res.stdout or "Training failed")
+
+        metrics_file = artifact_path.with_suffix(".metrics.json")
+        eval_metrics = json.loads(metrics_file.read_text(encoding="utf-8")) if metrics_file.exists() else {}
 
         mv = ModelVersion.objects.create(
             version_tag=version_tag,
@@ -127,12 +132,13 @@ def _run_training_worker(session_id: int) -> None:
             batch_size=session.batch_size,
             learning_rate=session.learning_rate,
             optimizer_name=session.optimizer_name,
-            metrics={"log": res.stdout[-1000:]},
+            metrics=eval_metrics or {"log": res.stdout[-1000:]},
             is_active=False,
         )
         session.status = "completed"
         session.model_version = mv
-        session.history = {"stdout": res.stdout[-2000:]}
+        session.metrics = eval_metrics
+        session.history = eval_metrics.get("history", {"stdout": res.stdout[-2000:]})
         session.completed_at = timezone.now()
         session.save()
     except Exception as exc:

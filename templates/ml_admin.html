@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Admin Dashboard — PhytoGuard AI{% endblock %}
 
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
+
 {% block content %}
 {% if messages %}
   {% for m in messages %}
@@ -12,8 +16,8 @@
 {% endif %}
 
 <div style="background:#0b172a; border:1px solid #1e3a5f; color:#fff; border-radius:12px; padding:1.25rem; margin-bottom:1.15rem;">
-  <h1 style="margin:0 0 0.25rem; font-size:1.45rem; color:#38bdf8;">&#128737; Admin Dashboard</h1>
-  <p style="margin:0; color:#94a3b8; font-size:0.9rem;">Admin-only dataset ingestion, PyTorch model training, version activation, and user management.</p>
+  <h1 style="margin:0 0 0.25rem; font-size:1.45rem; color:#38bdf8;">&#128737; Admin Dashboard &amp; Training Visuals</h1>
+  <p style="margin:0; color:#94a3b8; font-size:0.9rem;">Admin-only dataset ingestion, PyTorch model training, live evaluation charts, version activation, and user management.</p>
 </div>
 
 <!-- KPI Cards -->
@@ -40,6 +44,51 @@
   </div>
 </div>
 
+<!-- Evaluation Visuals & Charts -->
+<div class="card" style="margin-bottom:1.15rem;">
+  <h2 style="margin-top:0; color:var(--primary);">Model Evaluation &amp; Training Visuals ({{ active_model.version_tag|default:"Active Model" }})</h2>
+  {% if eval_metrics.accuracy %}
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:0.75rem; margin-bottom:1rem;">
+    <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:0.75rem; border-radius:10px; text-align:center;">
+      <div style="font-size:0.76rem; color:var(--muted);">Accuracy</div>
+      <div style="font-size:1.35rem; font-weight:800; color:var(--primary);">{{ eval_metrics.accuracy }}%</div>
+    </div>
+    <div style="background:#eff6ff; border:1px solid #bfdbfe; padding:0.75rem; border-radius:10px; text-align:center;">
+      <div style="font-size:0.76rem; color:var(--muted);">Macro Precision</div>
+      <div style="font-size:1.35rem; font-weight:800; color:var(--accent);">{{ eval_metrics.precision_macro }}%</div>
+    </div>
+    <div style="background:#fefce8; border:1px solid #fde68a; padding:0.75rem; border-radius:10px; text-align:center;">
+      <div style="font-size:0.76rem; color:var(--muted);">Macro Recall</div>
+      <div style="font-size:1.35rem; font-weight:800; color:var(--warn);">{{ eval_metrics.recall_macro }}%</div>
+    </div>
+    <div style="background:#f8fafc; border:1px solid var(--border); padding:0.75rem; border-radius:10px; text-align:center;">
+      <div style="font-size:0.76rem; color:var(--muted);">Macro F1-Score</div>
+      <div style="font-size:1.35rem; font-weight:800; color:#0f172a;">{{ eval_metrics.f1_macro }}%</div>
+    </div>
+    <div style="background:#f8fafc; border:1px solid var(--border); padding:0.75rem; border-radius:10px; text-align:center;">
+      <div style="font-size:0.76rem; color:var(--muted);">Eval Samples</div>
+      <div style="font-size:1.35rem; font-weight:800; color:#0f172a;">{{ eval_metrics.eval_samples|default:eval_metrics.val_samples|default:"-" }}</div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="grid">
+    <div>
+      <h3 style="margin-top:0; font-size:0.95rem;">Training &amp; Validation Loss</h3>
+      <canvas id="lossChart" height="190"></canvas>
+    </div>
+    <div>
+      <h3 style="margin-top:0; font-size:0.95rem;">Dataset Class Distribution (Images per Class)</h3>
+      <canvas id="distChart" height="190"></canvas>
+    </div>
+  </div>
+
+  <div id="cmWrap" style="margin-top:1rem; overflow-x:auto; display:none;">
+    <h3 style="margin:0 0 0.5rem; font-size:0.95rem;">Evaluation Confusion Matrix (Actual rows &times; Predicted columns)</h3>
+    <table id="cmTable" style="font-size:0.72rem;"></table>
+  </div>
+</div>
+
 <!-- Upload Training Dataset + Vision Training -->
 <div class="grid" style="margin-bottom:1.15rem;">
   <div class="card">
@@ -48,7 +97,7 @@
       {% csrf_token %}
       <input type="hidden" name="action" value="register_path" />
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;">
-        <div><label>Dataset Name</label><input type="text" name="dataset_name" placeholder="e.g. PlantVillage Color" required /></div>
+        <div><label>Dataset Name</label><input type="text" name="dataset_name" placeholder="e.g. Mendeley Plant Leaves" required /></div>
         <div><label>Crop / Scope</label><input type="text" name="crop_scope" value="Multi-Class" /></div>
       </div>
       <label>Train Folder Path</label>
@@ -75,7 +124,7 @@
       <strong>Uploaded Datasets</strong>
       {% for d in datasets %}
         <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; padding:0.45rem 0; border-bottom:1px solid var(--border); font-size:0.84rem;">
-          <div style="overflow:hidden; text-overflow:ellipsis;"><strong>{{ d.name }}</strong><br><small style="color:var(--muted);">{{ d.root_path }}</small></div>
+          <div style="overflow:hidden; text-overflow:ellipsis;"><strong>{{ d.name }}</strong> ({{ d.num_classes }} classes)<br><small style="color:var(--muted);">{{ d.root_path }}</small></div>
           <span class="badge badge-Mild" style="white-space:nowrap;">{{ d.total_images }} Images</span>
         </div>
       {% empty %}
@@ -89,7 +138,7 @@
     <h2 style="margin-top:0; color:var(--primary);">2. Vision &amp; Dosage Training Center</h2>
     {% if has_running %}
       <div style="background:var(--warn-soft); color:var(--warn); padding:0.55rem 0.75rem; border-radius:8px; margin-bottom:0.75rem; font-size:0.86rem; font-weight:600;">
-        Training in progress... page will auto-refresh every 10 seconds.
+        Training session active... page will auto-refresh every 15 seconds.
       </div>
     {% endif %}
     <form method="post" style="margin-bottom:1rem;">
@@ -101,10 +150,11 @@
           <option value="{{ d.id }}">{{ d.name }} ({{ d.total_images }} imgs, {{ d.num_classes }} classes)</option>
         {% endfor %}
       </select>
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.5rem;">
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:0.5rem;">
         <div><label>Epochs</label><input type="number" name="epochs" value="3" min="1" /></div>
         <div><label>Batch Size</label><input type="number" name="batch_size" value="64" min="4" /></div>
         <div><label>LR</label><input type="number" step="0.0001" name="learning_rate" value="0.001" /></div>
+        <div><label>Optimizer</label><select name="optimizer_name"><option value="Adam">Adam</option><option value="SGD">SGD</option></select></div>
       </div>
       <button type="submit" class="btn btn-primary" style="margin-top:0.75rem;">Start Background Training</button>
     </form>
@@ -120,13 +170,14 @@
 <div class="card" style="margin-bottom:1.15rem;">
   <h2 style="margin-top:0;">3. Model Version Management</h2>
   <table>
-    <thead><tr><th>Version</th><th>Dataset</th><th>Epochs / BS / LR</th><th>Status</th><th>Action</th></tr></thead>
+    <thead><tr><th>Version</th><th>Dataset</th><th>Config</th><th>Metrics</th><th>Status</th><th>Action</th></tr></thead>
     <tbody>
       {% for m in models %}
       <tr>
         <td><strong>{{ m.version_tag }}</strong></td>
         <td>{{ m.dataset.name|default:"-" }}</td>
-        <td>{{ m.epochs }} / {{ m.batch_size }} / {{ m.learning_rate }}</td>
+        <td>{{ m.epochs }} ep / BS {{ m.batch_size }} / {{ m.optimizer_name }}</td>
+        <td>{% if m.metrics.accuracy %}Acc: {{ m.metrics.accuracy }}% | F1: {{ m.metrics.f1_macro }}%{% else %}-{% endif %}</td>
         <td>{% if m.is_active %}<span class="badge badge-Mild">ACTIVE</span>{% else %}Inactive{% endif %}</td>
         <td>
           {% if not m.is_active %}
@@ -135,7 +186,7 @@
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="5">No trained model versions registered yet.</td></tr>
+      <tr><td colspan="6">No trained model versions registered yet.</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -143,7 +194,12 @@
 
 <!-- Training History -->
 <div class="card" style="margin-bottom:1.15rem;">
-  <h2 style="margin-top:0;">4. Training History</h2>
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.5rem;">
+    <h2 style="margin:0;">4. Training History</h2>
+    {% if has_running %}
+    <form method="post" style="margin:0;">{% csrf_token %}<input type="hidden" name="action" value="clear_stale" /><button class="btn btn-dark">Stop / Clear Stale Runs</button></form>
+    {% endif %}
+  </div>
   <table>
     <thead><tr><th>ID</th><th>Dataset</th><th>Status</th><th>Started</th><th>Completed</th><th>Model / Error</th></tr></thead>
     <tbody>
@@ -195,8 +251,54 @@
     </tbody>
   </table>
 </div>
+{% endblock %}
 
+{% block extra_js %}
+<script>
+  const payload = {{ chart_payload_json|safe }};
+  const hist = payload.history || {};
+  if (hist.epochs && hist.epochs.length > 0) {
+    const datasets = [
+      { label: 'Train Loss', data: hist.train_loss || [], borderColor: '#15803d', backgroundColor: 'rgba(21,128,61,0.12)', tension: 0.25 }
+    ];
+    if (hist.val_loss && hist.val_loss.length) {
+      datasets.push({ label: 'Val Loss', data: hist.val_loss, borderColor: '#0284c7', backgroundColor: 'rgba(2,132,199,0.12)', tension: 0.25 });
+    }
+    new Chart(document.getElementById('lossChart'), {
+      type: 'line',
+      data: { labels: hist.epochs.map(e => 'Epoch ' + e), datasets },
+      options: { responsive: true, scales: { y: { beginAtZero: true } } }
+    });
+  }
+
+  if (payload.classes && payload.classes.length > 0) {
+    new Chart(document.getElementById('distChart'), {
+      type: 'bar',
+      data: {
+        labels: payload.classes.map(c => c.replace(/___/g, ' - ').slice(0, 22)),
+        datasets: [{ label: 'Images', data: payload.counts, backgroundColor: '#15803d' }]
+      },
+      options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { ticks: { maxRotation: 70, font: { size: 9 } } } } }
+    });
+  }
+
+  if (payload.confusion_matrix && payload.confusion_matrix.length > 0) {
+    document.getElementById('cmWrap').style.display = 'block';
+    const cls = payload.cm_classes || [];
+    let html = '<thead><tr><th>Actual \\ Pred</th>' + cls.map(c => `<th title="${c}">${c.slice(0, 8)}</th>`).join('') + '</tr></thead><tbody>';
+    payload.confusion_matrix.forEach((row, r) => {
+      html += `<tr><th title="${cls[r] || ''}">${(cls[r] || r).slice(0, 14)}</th>`;
+      row.forEach((val, c) => {
+        const bg = r === c ? 'background:#dcfce7;font-weight:700;color:#166534;' : (val > 0 ? 'background:#fee2e2;color:#991b1b;' : '');
+        html += `<td style="text-align:center;${bg}">${val}</td>`;
+      });
+      html += '</tr>';
+    });
+    html += '</tbody>';
+    document.getElementById('cmTable').innerHTML = html;
+  }
+</script>
 {% if has_running %}
-<script>setTimeout(() => location.reload(), 10000);</script>
+<script>setTimeout(() => location.reload(), 15000);</script>
 {% endif %}
 {% endblock %}
